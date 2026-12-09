@@ -27,6 +27,21 @@ impl Display for PostError {
 
 impl Error for PostError {}
 
+#[derive(Debug)]
+pub struct StatusError(pub u16);
+
+impl Display for StatusError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "the server answered with status {}", self.0)
+    }
+}
+
+impl Error for StatusError {}
+
+pub fn status_of(error: &anyhow::Error) -> Option<u16> {
+    error.downcast_ref::<StatusError>().map(|status| status.0)
+}
+
 const BODY_LIMIT: u64 = 2 * 1024 * 1024 * 1024;
 
 pub struct WebHttp {
@@ -54,11 +69,14 @@ impl Default for WebHttp {
 
 impl Http for WebHttp {
     fn get(&self, url: &str) -> Result<Vec<u8>> {
-        let mut response = self
-            .agent
-            .get(url)
-            .call()
-            .map_err(|error| anyhow!("request to {url} failed: {error}"))?;
+        let mut response = match self.agent.get(url).call() {
+            Ok(response) => response,
+            Err(ureq::Error::StatusCode(code)) => {
+                return Err(anyhow::Error::new(StatusError(code))
+                    .context(format!("request to {url} failed")))
+            }
+            Err(error) => return Err(anyhow!("request to {url} failed: {error}")),
+        };
         let bytes = response
             .body_mut()
             .with_config()
