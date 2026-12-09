@@ -188,3 +188,18 @@ pub fn package(owner: &str, name: &str, versions: &[(&str, &[&str])]) -> squall:
 pub fn catalog_of(packages: Vec<squall::catalog::Package>) -> squall::catalog::Catalog {
     squall::catalog::Catalog::from_packages(packages)
 }
+
+pub fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, body) in entries {
+        writer
+            .start_file(*name, SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(body).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}

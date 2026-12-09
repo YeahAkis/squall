@@ -1,0 +1,21 @@
+profileName: Friday crew
+community: lethal-company
+mods:
+- name: BepInEx-BepInExPack
+  version:
+    major: 5
+    minor: 4
+    patch: 2100
+  enabled: true
+- name: x753-Mimics
+  version:
+    major: 2
+    minor: 7
+    patch: 4
+  enabled: false
+- name: FlipMods-TooManyEmotes
+  version:
+    major: 2
+    minor: 3
+    patch: 15
+  enabled: true
