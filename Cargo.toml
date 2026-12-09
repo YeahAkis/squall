@@ -1,0 +1,15 @@
+[package]
+name = "squall"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1.0.105"
+directories = "6.0.0"
+ureq = "3.6.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
