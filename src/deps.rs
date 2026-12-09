@@ -25,7 +25,11 @@ impl Context<'_> {
 
     fn pick(&self, dependency: &VersionId) -> Option<Version> {
         let package = self.catalog.get(&dependency.package)?;
-        if package.releases.iter().any(|release| release.version == dependency.version) {
+        if package
+            .releases
+            .iter()
+            .any(|release| release.version == dependency.version)
+        {
             return Some(dependency.version);
         }
         package
@@ -40,12 +44,18 @@ impl Context<'_> {
 pub fn resolve(catalog: &Catalog, wanted: &[VersionId], installed: &[VersionId]) -> Resolution {
     let mut context = Context {
         catalog,
-        pinned: wanted.iter().map(|id| (id.package.clone(), id.version)).collect(),
+        pinned: wanted
+            .iter()
+            .map(|id| (id.package.clone(), id.version))
+            .collect(),
         installed: HashMap::new(),
         chosen: HashMap::new(),
     };
     for id in installed {
-        let entry = context.installed.entry(id.package.clone()).or_insert(id.version);
+        let entry = context
+            .installed
+            .entry(id.package.clone())
+            .or_insert(id.version);
         if id.version > *entry {
             *entry = id.version;
         }
@@ -64,7 +74,11 @@ pub fn resolve(catalog: &Catalog, wanted: &[VersionId], installed: &[VersionId])
             let Some(version) = context.pick(dependency) else {
                 continue;
             };
-            if context.chosen.get(&dependency.package).is_some_and(|current| *current >= version) {
+            if context
+                .chosen
+                .get(&dependency.package)
+                .is_some_and(|current| *current >= version)
+            {
                 continue;
             }
             context.chosen.insert(dependency.package.clone(), version);

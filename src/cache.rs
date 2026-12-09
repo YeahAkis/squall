@@ -34,7 +34,10 @@ pub fn fetch(http: &dyn Http, paths: &Paths, catalog: &Catalog, id: &VersionId) 
     }
     let (owner, name) = match catalog.get(&id.package) {
         Some(package) => (package.owner.clone(), package.name.clone()),
-        None => (id.package.owner().to_string(), id.package.name().to_string()),
+        None => (
+            id.package.owner().to_string(),
+            id.package.name().to_string(),
+        ),
     };
     let bytes = http
         .get(&download_url(id, &owner, &name))
@@ -61,7 +64,9 @@ pub fn extract(source: impl Read + Seek, dest: &Path) -> Result<()> {
             .into_owned();
         let relative = safe_relative(&name)
             .ok_or_else(|| anyhow!("the archive contains an unsafe path: {name}"))?;
-        let link = entry.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000);
+        let link = entry
+            .unix_mode()
+            .is_some_and(|mode| mode & 0o170000 == 0o120000);
         entries.push((index, relative, entry.is_dir(), link));
     }
     if entries.is_empty() {

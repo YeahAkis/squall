@@ -4,5 +4,7 @@ pub mod deps;
 pub mod ecosystem;
 pub mod fsutil;
 pub mod ident;
+pub mod install;
 pub mod net;
 pub mod paths;
+pub mod profile;
