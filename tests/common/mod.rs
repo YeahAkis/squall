@@ -152,3 +152,39 @@ pub fn raw_package(
     }
     value
 }
+
+pub fn package(owner: &str, name: &str, versions: &[(&str, &[&str])]) -> squall::catalog::Package {
+    use squall::catalog::{Package, Release};
+    use squall::ident::PackageId;
+
+    Package {
+        id: PackageId(format!("{owner}-{name}")),
+        name: name.to_string(),
+        owner: owner.to_string(),
+        description: String::new(),
+        categories: vec!["Mods".to_string()],
+        rating: 0,
+        updated: 0,
+        created: 0,
+        deprecated: false,
+        nsfw: false,
+        pinned: false,
+        website: String::new(),
+        releases: versions
+            .iter()
+            .map(|(number, dependencies)| Release {
+                version: number.parse().unwrap(),
+                dependencies: dependencies
+                    .iter()
+                    .map(|text| text.parse().unwrap())
+                    .collect(),
+                size: 100,
+                downloads: 1,
+            })
+            .collect(),
+    }
+}
+
+pub fn catalog_of(packages: Vec<squall::catalog::Package>) -> squall::catalog::Catalog {
+    squall::catalog::Catalog::from_packages(packages)
+}
