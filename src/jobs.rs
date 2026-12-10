@@ -263,7 +263,14 @@ fn run(shared: &Shared, job: Job) -> Result<()> {
             let installed = steam
                 .game(game.steam_id)
                 .ok_or_else(|| anyhow!("{} is not installed in Steam", game.name))?;
-            launch::launch(&steam, &shared.paths, &profile, game.steam_id, &installed, modded)?;
+            launch::launch(
+                &steam,
+                &shared.paths,
+                &profile,
+                game.steam_id,
+                &installed,
+                modded,
+            )?;
             shared.emit(Event::Launched);
         }
     }
@@ -371,7 +378,8 @@ fn install_into(
 fn download_all(shared: &Shared, catalog: &Catalog, ids: &[VersionId]) -> Result<Vec<PathBuf>> {
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
-    let results: Mutex<Vec<Option<Result<PathBuf>>>> = Mutex::new((0..ids.len()).map(|_| None).collect());
+    let results: Mutex<Vec<Option<Result<PathBuf>>>> =
+        Mutex::new((0..ids.len()).map(|_| None).collect());
     thread::scope(|scope| {
         for _ in 0..DOWNLOAD_THREADS.min(ids.len()) {
             scope.spawn(|| loop {

@@ -1,5 +1,6 @@
 pub mod cache;
 pub mod catalog;
+pub mod cfg;
 pub mod deps;
 pub mod ecosystem;
 pub mod fsutil;
@@ -8,7 +9,10 @@ pub mod install;
 pub mod interchange;
 pub mod jobs;
 pub mod launch;
+pub mod layout;
 pub mod net;
+pub mod palette;
 pub mod paths;
 pub mod profile;
+pub mod settings;
 pub mod steam;

@@ -146,3 +146,46 @@ fn note_missing(resolution: &mut Resolution, id: VersionId) {
         resolution.missing.push(id);
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Update {
+    pub installed: VersionId,
+    pub latest: VersionId,
+}
+
+pub fn updates(catalog: &Catalog, installed: &[VersionId]) -> Vec<Update> {
+    installed
+        .iter()
+        .filter_map(|id| {
+            let package = catalog.get(&id.package)?;
+            let latest = package.latest().version;
+            (latest > id.version).then(|| Update {
+                installed: id.clone(),
+                latest: VersionId {
+                    package: id.package.clone(),
+                    version: latest,
+                },
+            })
+        })
+        .collect()
+}
+
+pub fn dependents(
+    catalog: &Catalog,
+    installed: &[VersionId],
+    package: &PackageId,
+) -> Vec<VersionId> {
+    installed
+        .iter()
+        .filter(|id| id.package != *package)
+        .filter(|id| {
+            catalog.release(id).is_some_and(|release| {
+                release
+                    .dependencies
+                    .iter()
+                    .any(|dependency| dependency.package == *package)
+            })
+        })
+        .cloned()
+        .collect()
+}
