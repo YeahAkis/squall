@@ -6,6 +6,8 @@ pub mod fsutil;
 pub mod ident;
 pub mod install;
 pub mod interchange;
+pub mod launch;
 pub mod net;
 pub mod paths;
 pub mod profile;
+pub mod steam;

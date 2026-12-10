@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::io::Read;
@@ -113,7 +114,9 @@ impl Catalog {
 
     fn build(mut packages: Vec<Package>, chunks: Vec<String>) -> Catalog {
         for package in &mut packages {
-            package.releases.sort_by(|a, b| b.version.cmp(&a.version));
+            package
+                .releases
+                .sort_by_key(|release| Reverse(release.version));
         }
         packages.retain(|package| !package.releases.is_empty());
         let by_id = packages
@@ -236,9 +239,7 @@ impl Catalog {
                     continue;
                 }
             }
-            let rank = if tokens.is_empty() {
-                0
-            } else if tokens
+            let rank = if tokens
                 .iter()
                 .all(|token| self.name_keys[index].contains(token))
             {
@@ -372,7 +373,7 @@ fn convert(raw: RawPackage) -> Option<Package> {
         let Ok(parsed) = version.version_number.parse::<Version>() else {
             continue;
         };
-        if best.map_or(true, |current| parsed > current) {
+        if best.is_none_or(|current| parsed > current) {
             best = Some(parsed);
             description = version.description;
             website = version.website_url;
