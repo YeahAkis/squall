@@ -126,7 +126,7 @@ pub fn from_rgba(pixels: &[u8], width: usize, height: usize) -> Palette {
         return Palette::default();
     };
     let (hue, saturation, value) = rgb_to_hsv(best.average());
-    let accent = hsv_to_rgb(hue, saturation.clamp(0.62, 0.95), value.clamp(0.88, 1.0));
+    let accent = hsv_to_rgb(hue, saturation.clamp(0.6, 0.86), value.clamp(0.86, 0.96));
     let accent_hue = hue;
     let second = bins
         .iter()
