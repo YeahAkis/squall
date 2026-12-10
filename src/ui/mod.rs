@@ -1,4 +1,47 @@
 #![allow(deprecated)]
+mod app;
+mod browse;
+mod config_view;
+mod dialogs;
+mod game_view;
+mod games;
 pub mod images;
 pub mod kit;
+mod settings_view;
 pub mod theme;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use eframe::egui::{vec2, ViewportBuilder};
+
+use crate::net::Http;
+use crate::paths::Paths;
+
+pub struct Env {
+    pub home: PathBuf,
+    pub config_home: PathBuf,
+}
+
+pub fn run(paths: Paths, http: Arc<dyn Http>, env: Env) -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: ViewportBuilder::default()
+            .with_title("squall")
+            .with_app_id("squall")
+            .with_inner_size(vec2(1120.0, 780.0))
+            .with_min_inner_size(vec2(720.0, 520.0)),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "squall",
+        options,
+        Box::new(move |creation| {
+            Ok(Box::new(app::App::new(
+                creation.egui_ctx.clone(),
+                paths,
+                http,
+                env,
+            )))
+        }),
+    )
+}

@@ -1,0 +1,615 @@
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::mem::Discriminant;
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+use std::thread;
+
+use eframe::egui::{Context, Ui};
+
+use crate::catalog::{Catalog, Query, Sort};
+use crate::cfg::{self, ConfigFile};
+use crate::deps::{updates, Update};
+use crate::ecosystem::Game;
+use crate::fsutil::{dir_size, write_atomic};
+use crate::ident::PackageId;
+use crate::interchange::{self, Pack, R2Profile};
+use crate::jobs::{Event, Job, Jobs};
+use crate::net::Http;
+use crate::palette::Palette;
+use crate::paths::Paths;
+use crate::profile::{self, Profile};
+use crate::settings::Settings;
+use crate::steam::Steam;
+
+use super::images::Images;
+use super::theme::{self, Theme};
+use super::Env;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    Games,
+    Game,
+    Settings,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Mods,
+    Browse,
+    Config,
+}
+
+pub struct Toast {
+    pub text: String,
+    pub error: bool,
+    pub born: f64,
+}
+
+pub struct ImportDialog {
+    pub code: String,
+    pub r2: Vec<R2Profile>,
+    pub loading: bool,
+}
+
+pub struct Preview {
+    pub pack: Pack,
+    pub name: String,
+}
+
+pub enum ShareState {
+    Working,
+    Code(String),
+    TooLarge,
+}
+
+pub enum Dialog {
+    NewProfile(String),
+    RenameProfile(String),
+    DeleteProfile,
+    Remove {
+        id: PackageId,
+        dependents: Vec<String>,
+    },
+    Import(ImportDialog),
+    Preview(Preview),
+    Share(ShareState),
+}
+
+pub enum FileChoice {
+    Open(PathBuf),
+    Save(PathBuf),
+}
+
+pub struct Browse {
+    pub query: Query,
+    pub results: Vec<usize>,
+    pub dirty: bool,
+}
+
+pub struct ConfigView {
+    pub files: Vec<PathBuf>,
+    pub open: Option<usize>,
+    pub file: Option<ConfigFile>,
+    pub filter: String,
+}
+
+pub struct GameView {
+    pub game: Game,
+    pub profiles: Vec<Profile>,
+    pub current: usize,
+    pub sizes: HashMap<PathBuf, u64>,
+    pub tab: Tab,
+    pub filter: String,
+    pub browse: Browse,
+    pub selected: Option<PackageId>,
+    pub chosen_version: Option<crate::ident::Version>,
+    pub config: ConfigView,
+    pub collapsed: bool,
+    pub updates: Vec<Update>,
+    pub categories: Vec<String>,
+}
+
+impl GameView {
+    pub fn profile(&self) -> &Profile {
+        &self.profiles[self.current]
+    }
+}
+
+pub struct App {
+    pub ctx: Context,
+    pub paths: Paths,
+    pub env: Env,
+    pub jobs: Jobs,
+    pub images: Images,
+    pub settings: Settings,
+    pub theme: Theme,
+    pub palette: Palette,
+    pub palettes: HashMap<String, Palette>,
+    pub screen: Screen,
+    pub games: Vec<Game>,
+    pub loaders: Arc<HashMap<PackageId, String>>,
+    pub steam: Option<Steam>,
+    pub installed_games: HashSet<u32>,
+    pub games_loading: bool,
+    pub games_filter: String,
+    pub catalogs: HashMap<String, Arc<Catalog>>,
+    pub syncing: HashSet<String>,
+    pub sync_errors: HashMap<String, String>,
+    pub view: Option<GameView>,
+    pub progress: Option<(String, usize, usize)>,
+    pub busy: usize,
+    pub pending_install: HashSet<PackageId>,
+    pub toasts: Vec<Toast>,
+    pub dialog: Option<Dialog>,
+    pub file_sender: Sender<FileChoice>,
+    pub file_receiver: Receiver<FileChoice>,
+    pub previous_screen: Screen,
+    pub neutral: bool,
+    pub dialog_seen: Option<Discriminant<Dialog>>,
+}
+
+impl App {
+    pub fn new(ctx: Context, paths: Paths, http: Arc<dyn Http>, env: Env) -> App {
+        theme::install_fonts(&ctx);
+        let palette = Palette::default();
+        let theme = Theme::neutral();
+        theme::apply(&ctx, &theme);
+        let repaint = {
+            let ctx = ctx.clone();
+            Arc::new(move || ctx.request_repaint())
+        };
+        let jobs = Jobs::start(paths.clone(), http.clone(), repaint);
+        jobs.submit(Job::LoadGames);
+        let (file_sender, file_receiver) = channel();
+        let images = Images::new(paths.clone(), http, ctx.clone());
+        let settings = Settings::load(&paths);
+        let palettes = load_palettes(&paths);
+        App {
+            steam: Steam::locate(&env.home),
+            ctx,
+            settings,
+            palettes,
+            paths,
+            env,
+            jobs,
+            images,
+            theme,
+            palette,
+            screen: Screen::Games,
+            games: Vec::new(),
+            loaders: Arc::new(HashMap::new()),
+            installed_games: HashSet::new(),
+            games_loading: true,
+            games_filter: String::new(),
+            catalogs: HashMap::new(),
+            syncing: HashSet::new(),
+            sync_errors: HashMap::new(),
+            view: None,
+            progress: None,
+            busy: 1,
+            pending_install: HashSet::new(),
+            toasts: Vec::new(),
+            dialog: None,
+            file_sender,
+            file_receiver,
+            previous_screen: Screen::Games,
+            neutral: true,
+            dialog_seen: None,
+        }
+    }
+
+    pub fn submit(&mut self, job: Job) {
+        self.busy += 1;
+        self.jobs.submit(job);
+    }
+
+    pub fn toast(&mut self, text: impl Into<String>, error: bool) {
+        let born = self.ctx.input(|input| input.time);
+        self.toasts.push(Toast {
+            text: text.into(),
+            error,
+            born,
+        });
+    }
+
+    pub fn catalog(&self) -> Option<Arc<Catalog>> {
+        let slug = &self.view.as_ref()?.game.slug;
+        self.catalogs.get(slug).cloned()
+    }
+
+    pub fn open_game(&mut self, game: Game) {
+        let mut profiles = profile::list(&self.paths, &game.slug).unwrap_or_default();
+        if profiles.is_empty() {
+            if let Ok(created) = profile::create(&self.paths, &game.slug, "Default") {
+                profiles.push(created);
+            }
+        }
+        let wanted = self.settings.last_profile.get(&game.slug).cloned();
+        let current = wanted
+            .and_then(|name| profiles.iter().position(|profile| profile.name == name))
+            .unwrap_or(0);
+        let mut sizes = HashMap::new();
+        for profile in &profiles {
+            sizes.insert(profile.dir.clone(), dir_size(&profile.dir));
+        }
+        let slug = game.slug.clone();
+        self.syncing.insert(slug.clone());
+        self.sync_errors.remove(&slug);
+        self.submit(Job::Sync { game: game.clone() });
+        self.view = Some(GameView {
+            game,
+            profiles,
+            current,
+            sizes,
+            tab: Tab::Mods,
+            filter: String::new(),
+            browse: Browse {
+                query: Query::default(),
+                results: Vec::new(),
+                dirty: true,
+            },
+            selected: None,
+            chosen_version: None,
+            config: ConfigView {
+                files: Vec::new(),
+                open: None,
+                file: None,
+                filter: String::new(),
+            },
+            collapsed: false,
+            updates: Vec::new(),
+            categories: Vec::new(),
+        });
+        self.screen = Screen::Game;
+        self.refresh_derived();
+    }
+
+    pub fn leave_game(&mut self) {
+        self.screen = Screen::Games;
+        self.view = None;
+        self.dialog = None;
+    }
+
+    pub fn refresh_derived(&mut self) {
+        let catalog = self.catalog();
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        view.updates = match &catalog {
+            Some(catalog) => updates(catalog, &view.profiles[view.current].ids()),
+            None => Vec::new(),
+        };
+        view.categories = catalog
+            .as_ref()
+            .map(|catalog| catalog.categories())
+            .unwrap_or_default();
+        view.browse.dirty = true;
+        view.browse.query.nsfw = self.settings.show_nsfw;
+        view.browse.query.deprecated = self.settings.show_deprecated;
+        view.config.files = cfg::list_configs(&view.profiles[view.current].dir);
+        if view
+            .config
+            .open
+            .is_some_and(|index| index >= view.config.files.len())
+        {
+            view.config.open = None;
+            view.config.file = None;
+        }
+    }
+
+    pub fn select_profile(&mut self, index: usize) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        if index >= view.profiles.len() {
+            return;
+        }
+        view.current = index;
+        view.selected = None;
+        view.config.open = None;
+        view.config.file = None;
+        let slug = view.game.slug.clone();
+        let name = view.profiles[index].name.clone();
+        self.settings.last_profile.insert(slug, name);
+        let _ = self.settings.save(&self.paths);
+        self.refresh_derived();
+    }
+
+    pub fn open_config(&mut self, index: usize) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let Some(path) = view.config.files.get(index) else {
+            return;
+        };
+        view.config.open = Some(index);
+        view.config.file = cfg::read(path);
+    }
+
+    pub fn save_config(&mut self) {
+        let Some(view) = self.view.as_ref() else {
+            return;
+        };
+        let (Some(index), Some(file)) = (view.config.open, view.config.file.as_ref()) else {
+            return;
+        };
+        let Some(path) = view.config.files.get(index) else {
+            return;
+        };
+        if let Err(error) = write_atomic(path, file.text().as_bytes()) {
+            let message = format!("Could not save the config: {error:#}");
+            self.toast(message, true);
+        }
+    }
+
+    pub fn pick_file(&self, save_name: Option<String>) {
+        let sender = self.file_sender.clone();
+        let ctx = self.ctx.clone();
+        thread::spawn(move || {
+            let dialog = rfd::FileDialog::new().add_filter("Profile", &["r2z", "zip"]);
+            let choice = match save_name {
+                Some(name) => dialog.set_file_name(name).save_file().map(FileChoice::Save),
+                None => dialog.pick_file().map(FileChoice::Open),
+            };
+            if let Some(choice) = choice {
+                let _ = sender.send(choice);
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn handle_events(&mut self) {
+        for event in self.jobs.poll() {
+            match event {
+                Event::Games(games, loaders) => {
+                    self.games_loading = false;
+                    self.loaders = loaders;
+                    if let Some(steam) = &self.steam {
+                        self.installed_games = games
+                            .iter()
+                            .filter(|game| steam.game(game.steam_id).is_some())
+                            .map(|game| game.steam_id)
+                            .collect();
+                    }
+                    self.games = games;
+                    self.games
+                        .sort_by_key(|game| !self.installed_games.contains(&game.steam_id));
+                }
+                Event::CatalogReady { slug, catalog } => {
+                    self.catalogs.insert(slug, catalog);
+                    self.refresh_derived();
+                }
+                Event::SyncFinished { slug, error } => {
+                    self.syncing.remove(&slug);
+                    if let Some(error) = error {
+                        self.sync_errors.insert(slug, error);
+                    }
+                }
+                Event::Progress { label, done, total } => {
+                    self.progress = Some((label, done, total));
+                }
+                Event::ProfileChanged(changed) => self.profile_changed(changed),
+                Event::Missing(list) => {
+                    let names: Vec<String> = list
+                        .iter()
+                        .map(|id| id.package.name().to_string())
+                        .collect();
+                    let shown = names.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+                    let extra = names.len().saturating_sub(4);
+                    let tail = if extra > 0 {
+                        format!(" and {extra} more")
+                    } else {
+                        String::new()
+                    };
+                    self.toast(format!("Not on Thunderstore anymore: {shown}{tail}"), true);
+                }
+                Event::Pack(pack) => {
+                    let name = pack.manifest.name.clone();
+                    self.dialog = Some(Dialog::Preview(Preview { pack, name }));
+                }
+                Event::Shared(code) => self.dialog = Some(Dialog::Share(ShareState::Code(code))),
+                Event::ShareTooLarge => self.dialog = Some(Dialog::Share(ShareState::TooLarge)),
+                Event::Launched => self.toast("Starting the game through Steam…", false),
+                Event::Failed(message) => {
+                    self.pending_install.clear();
+                    if let Some(Dialog::Share(ShareState::Working)) = self.dialog {
+                        self.dialog = None;
+                    }
+                    if let Some(Dialog::Import(dialog)) = self.dialog.as_mut() {
+                        dialog.loading = false;
+                    }
+                    self.toast(message, true);
+                }
+                Event::Idle => {
+                    self.busy = self.busy.saturating_sub(1);
+                    if self.busy == 0 {
+                        self.progress = None;
+                    }
+                }
+            }
+        }
+    }
+
+    fn profile_changed(&mut self, changed: Profile) {
+        let size = dir_size(&changed.dir);
+        let mut select_new = false;
+        if let Some(view) = self.view.as_mut() {
+            view.sizes.insert(changed.dir.clone(), size);
+            match view
+                .profiles
+                .iter()
+                .position(|profile| profile.dir == changed.dir)
+            {
+                Some(index) => view.profiles[index] = changed.clone(),
+                None => {
+                    view.profiles.push(changed.clone());
+                    select_new = true;
+                }
+            }
+        }
+        self.pending_install
+            .retain(|package| changed.has(package).is_none());
+        if select_new {
+            if let Some(view) = self.view.as_ref() {
+                let index = view.profiles.len() - 1;
+                self.select_profile(index);
+            }
+        } else {
+            self.refresh_derived();
+        }
+    }
+
+    fn handle_files(&mut self) {
+        while let Ok(choice) = self.file_receiver.try_recv() {
+            match choice {
+                FileChoice::Open(path) => {
+                    self.submit(Job::ReadFile(path));
+                }
+                FileChoice::Save(path) => {
+                    let Some(view) = self.view.as_ref() else {
+                        continue;
+                    };
+                    let slug = view.game.slug.clone();
+                    let profile = view.profile().clone();
+                    match interchange::write_file(&profile, &slug, &path) {
+                        Ok(()) => self.toast(format!("Saved {}", path.display()), false),
+                        Err(error) => {
+                            self.toast(format!("Could not save the file: {error:#}"), true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn update_theme(&mut self) {
+        let wanted = match (&self.screen, &self.view) {
+            (Screen::Game, Some(view)) => self
+                .palettes
+                .get(&view.game.slug)
+                .copied()
+                .unwrap_or_default(),
+            (Screen::Settings, Some(view)) => self
+                .palettes
+                .get(&view.game.slug)
+                .copied()
+                .unwrap_or_default(),
+            _ => Palette::default(),
+        };
+        let neutral = self.screen == Screen::Games;
+        if wanted != self.palette || neutral != self.neutral {
+            self.palette = wanted;
+            self.neutral = neutral;
+            self.theme = if neutral {
+                Theme::neutral()
+            } else {
+                Theme::new(wanted)
+            };
+            theme::apply(&self.ctx, &self.theme);
+        }
+        let Some(view) = self.view.as_ref() else {
+            return;
+        };
+        let Some(hero) = view.game.hero.clone() else {
+            return;
+        };
+        let slug = view.game.slug.clone();
+        if let Some(found) = self.images.palette(&hero) {
+            if self.palettes.get(&slug) != Some(&found) {
+                self.palettes.insert(slug, found);
+                save_palettes(&self.paths, &self.palettes);
+            }
+        }
+    }
+
+    pub fn run_browse_query(&mut self) {
+        let catalog = self.catalog();
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        if !view.browse.dirty {
+            return;
+        }
+        view.browse.dirty = false;
+        view.browse.results = match &catalog {
+            Some(catalog) => catalog.search(&view.browse.query),
+            None => Vec::new(),
+        };
+    }
+
+    fn expire_toasts(&mut self) {
+        let now = self.ctx.input(|input| input.time);
+        self.toasts
+            .retain(|toast| toast.error || now - toast.born < 5.0);
+        if self.toasts.iter().any(|toast| !toast.error) {
+            self.ctx.request_repaint_after_secs(0.5);
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn logic(&mut self, _ctx: &Context, _frame: &mut eframe::Frame) {
+        self.handle_events();
+        self.handle_files();
+        self.expire_toasts();
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.images.begin_frame(ui.ctx());
+        self.update_theme();
+        let full = ui.max_rect();
+        ui.painter().rect_filled(full, 0.0, self.theme.bg);
+        match self.screen {
+            Screen::Games => self.games_screen(ui, full),
+            Screen::Game => self.game_screen(ui, full),
+            Screen::Settings => self.settings_screen(ui, full),
+        }
+        self.status_overlay(ui, full);
+        self.dialogs(ui.ctx());
+    }
+}
+
+fn palette_file(paths: &Paths) -> PathBuf {
+    paths.cache.join("palettes.json")
+}
+
+fn load_palettes(paths: &Paths) -> HashMap<String, Palette> {
+    let Ok(bytes) = fs::read(palette_file(paths)) else {
+        return HashMap::new();
+    };
+    let stored: HashMap<String, [[u8; 3]; 3]> = serde_json::from_slice(&bytes).unwrap_or_default();
+    stored
+        .into_iter()
+        .map(|(slug, [accent, accent2, tint])| {
+            (
+                slug,
+                Palette {
+                    accent,
+                    accent2,
+                    tint,
+                },
+            )
+        })
+        .collect()
+}
+
+fn save_palettes(paths: &Paths, palettes: &HashMap<String, Palette>) {
+    let stored: HashMap<&String, [[u8; 3]; 3]> = palettes
+        .iter()
+        .map(|(slug, palette)| (slug, [palette.accent, palette.accent2, palette.tint]))
+        .collect();
+    if let Ok(bytes) = serde_json::to_vec(&stored) {
+        let _ = write_atomic(&palette_file(paths), &bytes);
+    }
+}
+
+pub fn sort_label(sort: Sort) -> &'static str {
+    match sort {
+        Sort::Downloads => "Popular",
+        Sort::Newest => "New",
+        Sort::Updated => "Updated",
+        Sort::Rating => "Top rated",
+    }
+}
