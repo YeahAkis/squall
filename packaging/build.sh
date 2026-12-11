@@ -35,5 +35,4 @@ cp assets/logo.png "$appdir/squall.png"
 ln -s usr/bin/squall "$appdir/AppRun"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 appimagetool --no-appstream "$appdir" "$dist/squall-$label-x86_64.AppImage"
 
-(cd "$dist" && sha256sum squall-* > SHA256SUMS)
 ls -lh "$dist"
