@@ -1,0 +1,64 @@
+name: squall
+arch: amd64
+platform: linux
+version: ${VERSION}
+version_schema: none
+release: "1"
+maintainer: Akis <yeahakis@proton.me>
+description: Mod manager for Thunderstore games on Linux
+homepage: https://github.com/YeahAkis/squall
+license: GPL-3.0-only
+section: games
+
+contents:
+  - src: @stage@/squall
+    dst: /usr/bin/squall
+    file_info:
+      mode: 0755
+  - src: @stage@/squall.desktop
+    dst: /usr/share/applications/squall.desktop
+  - src: @stage@/logo.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/squall.svg
+  - src: @stage@/LICENSE
+    dst: /usr/share/licenses/squall/LICENSE
+
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libgl1
+      - libegl1
+      - libwayland-client0
+      - libwayland-egl1
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxrender1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+  rpm:
+    depends:
+      - libglvnd-glx
+      - libglvnd-egl
+      - libwayland-client
+      - libwayland-egl
+      - libX11
+      - libX11-xcb
+      - libXcursor
+      - libXi
+      - libXrender
+      - libxkbcommon
+      - libxkbcommon-x11
+  archlinux:
+    depends:
+      - gcc-libs
+      - libglvnd
+      - wayland
+      - libx11
+      - libxcursor
+      - libxi
+      - libxrender
+      - libxkbcommon
+      - libxkbcommon-x11
