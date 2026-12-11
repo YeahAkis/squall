@@ -140,13 +140,14 @@ fn parse_game(slug: &str, entry: &Value) -> Option<Game> {
             .find_map(|meta| keys.iter().find_map(|key| text(meta, key)))
             .map(|path| asset_url(&path))
     };
-    let name = text(entry, "label")
-        .or_else(|| plain_meta.and_then(|meta| text(meta, "displayName")))
+    let name = plain_meta
+        .and_then(|meta| text(meta, "displayName"))
         .or_else(|| {
             entry
                 .get("thunderstore")
                 .and_then(|value| text(value, "displayName"))
         })
+        .or_else(|| text(entry, "label"))
         .unwrap_or_else(|| slug.to_string());
     Some(Game {
         slug: slug.to_string(),
