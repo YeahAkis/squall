@@ -17,6 +17,9 @@ const BASE_CARD: [u8; 3] = [25, 25, 27];
 const BASE_HOVER: [u8; 3] = [33, 33, 36];
 const BASE_LINE: [u8; 3] = [40, 40, 44];
 
+const NEUTRAL_TINT: [f32; 5] = [0.028, 0.034, 0.04, 0.05, 0.05];
+const BANNER_TINT: [f32; 5] = [0.08, 0.1, 0.12, 0.15, 0.2];
+
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     pub bg: Color32,
@@ -42,21 +45,30 @@ fn rgb(color: [u8; 3]) -> Color32 {
 
 impl Theme {
     pub fn neutral() -> Theme {
-        Theme::new(Palette {
+        let palette = Palette {
             tint: [100, 100, 108],
             ..Palette::default()
-        })
+        };
+        Theme::build(palette, NEUTRAL_TINT)
     }
 
-    pub fn new(palette: Palette) -> Theme {
+    pub fn for_game(palette: Palette, match_banner: bool) -> Theme {
+        if match_banner {
+            Theme::build(palette, BANNER_TINT)
+        } else {
+            Theme::neutral()
+        }
+    }
+
+    fn build(palette: Palette, [bg, panel, card, hover, line]: [f32; 5]) -> Theme {
         let tinted = |base: [u8; 3], amount: f32| rgb(mix(base, palette.tint, amount));
         let accent = rgb(palette.accent);
         Theme {
-            bg: tinted(BASE_BG, 0.028),
-            panel: tinted(BASE_PANEL, 0.034),
-            card: tinted(BASE_CARD, 0.04),
-            hover: tinted(BASE_HOVER, 0.05),
-            line: tinted(BASE_LINE, 0.05),
+            bg: tinted(BASE_BG, bg),
+            panel: tinted(BASE_PANEL, panel),
+            card: tinted(BASE_CARD, card),
+            hover: tinted(BASE_HOVER, hover),
+            line: tinted(BASE_LINE, line),
             text: Color32::from_rgb(236, 236, 238),
             dim: Color32::from_rgb(150, 150, 158),
             faint: Color32::from_rgb(98, 98, 106),

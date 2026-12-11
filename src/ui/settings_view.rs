@@ -1,6 +1,8 @@
 use std::fs;
 
-use eframe::egui::{pos2, vec2, Align2, CornerRadius, Id, Rect, Sense, Stroke, Ui};
+use eframe::egui::{
+    pos2, vec2, Align2, CornerRadius, Id, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder,
+};
 
 use crate::launch::{install_wrapper, wrapper_line};
 
@@ -49,9 +51,53 @@ impl App {
             Stroke::new(1.0, t.line),
         );
 
-        let width = 620.0_f32.min(full.width() - 48.0);
-        let left = full.center().x - width / 2.0;
-        let mut y = header.bottom() + 28.0;
+        let body = Rect::from_min_max(pos2(full.left(), header.bottom() + 1.0), full.max);
+        let mut child = ui.new_child(UiBuilder::new().max_rect(body));
+        ScrollArea::vertical()
+            .id_salt("settings")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| self.settings_body(ui, body));
+    }
+
+    fn settings_body(&mut self, ui: &mut Ui, body: Rect) {
+        let t = self.theme;
+        let width = 620.0_f32.min(body.width() - 48.0);
+        let left = body.center().x - width / 2.0;
+        let top = ui.cursor().top();
+        let mut y = top + 27.0;
+
+        ui.painter().text(
+            pos2(left, y),
+            Align2::LEFT_CENTER,
+            "APPEARANCE",
+            semibold(11.5),
+            t.accent_text,
+        );
+        y += 22.0;
+        let row = Rect::from_min_size(pos2(left, y), vec2(width, 56.0));
+        ui.painter().rect_filled(row, CornerRadius::same(8), t.card);
+        ui.painter().text(
+            pos2(row.left() + 16.0, row.center().y - 8.0),
+            Align2::LEFT_CENTER,
+            "Match the game banner",
+            semibold(13.5),
+            t.text,
+        );
+        ui.painter().text(
+            pos2(row.left() + 16.0, row.center().y + 10.0),
+            Align2::LEFT_CENTER,
+            "Color each game's page using its banner art.",
+            regular(12.0),
+            t.dim,
+        );
+        let matching = !self.settings.plain_theme;
+        let switch =
+            Rect::from_center_size(pos2(row.right() - 36.0, row.center().y), vec2(36.0, 20.0));
+        if switch_at(ui, Id::new("setting-banner"), switch, matching, &t).clicked() {
+            self.settings.plain_theme = matching;
+            self.save_settings();
+        }
+        y += 78.0;
 
         ui.painter().text(
             pos2(left, y),
@@ -256,5 +302,7 @@ impl App {
             regular(12.0),
             t.faint,
         );
+        let used = Rect::from_min_max(pos2(left, top), pos2(left + width, y + 24.0));
+        ui.allocate_rect(used, Sense::hover());
     }
 }

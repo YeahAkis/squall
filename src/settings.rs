@@ -20,6 +20,8 @@ pub struct Settings {
     pub pinned: Vec<String>,
     #[serde(default)]
     pub default_game: Option<String>,
+    #[serde(default)]
+    pub plain_theme: bool,
 }
 
 impl Settings {

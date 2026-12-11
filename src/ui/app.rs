@@ -293,7 +293,7 @@ impl App {
         self.save_settings();
     }
 
-    fn save_settings(&mut self) {
+    pub fn save_settings(&mut self) {
         if let Err(error) = self.settings.save(&self.paths) {
             self.toast(format!("Could not save settings: {error:#}"), true);
         }
@@ -531,15 +531,11 @@ impl App {
                 .unwrap_or_default(),
             _ => Palette::default(),
         };
-        let neutral = self.screen == Screen::Games;
+        let neutral = self.screen == Screen::Games || self.settings.plain_theme;
         if wanted != self.palette || neutral != self.neutral {
             self.palette = wanted;
             self.neutral = neutral;
-            self.theme = if neutral {
-                Theme::neutral()
-            } else {
-                Theme::new(wanted)
-            };
+            self.theme = Theme::for_game(wanted, !neutral);
             theme::apply(&self.ctx, &self.theme);
         }
         let Some(view) = self.view.as_ref() else {
