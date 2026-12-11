@@ -30,6 +30,10 @@ cargo build --release
 cargo test
 ```
 
+## License
+
+GPL-3.0-only, see `LICENSE`.
+
 ## Fonts
 
 Inter (SIL Open Font License, see `assets/fonts/Inter-LICENSE.txt`).
