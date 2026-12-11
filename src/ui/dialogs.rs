@@ -2,9 +2,10 @@ use std::mem;
 
 use eframe::egui::{
     pos2, vec2, Align2, Color32, Context, CornerRadius, CursorIcon, Frame, Id, Key, Label, Margin,
-    Modal, Rect, RichText, Sense, Stroke, TextEdit, Ui,
+    Modal, Rect, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui,
 };
 
+use crate::interchange::{Manifest, Pack};
 use crate::jobs::Job;
 use crate::profile;
 
@@ -348,8 +349,8 @@ impl App {
             if let Some(game) = game {
                 let pack = mem::replace(
                     &mut preview.pack,
-                    crate::interchange::Pack {
-                        manifest: crate::interchange::Manifest {
+                    Pack {
+                        manifest: Manifest {
                             name: String::new(),
                             community: None,
                             mods: Vec::new(),
@@ -450,7 +451,7 @@ impl App {
                 card,
                 CornerRadius::same(8),
                 Stroke::new(1.0, t.line),
-                eframe::egui::StrokeKind::Inside,
+                StrokeKind::Inside,
             );
             spinner(ui, pos2(card.left() + 20.0, card.center().y), 7.0, t.accent);
             let label = fit(ui.painter(), &text, &regular(12.5), card.width() - 56.0);
@@ -485,7 +486,7 @@ impl App {
                 card,
                 CornerRadius::same(8),
                 Stroke::new(1.0, t.danger),
-                eframe::egui::StrokeKind::Inside,
+                StrokeKind::Inside,
             );
             let label = fit(
                 ui.painter(),
@@ -546,7 +547,7 @@ impl App {
                 card,
                 CornerRadius::same(8),
                 Stroke::new(1.0, edge),
-                eframe::egui::StrokeKind::Inside,
+                StrokeKind::Inside,
             );
             ui.painter()
                 .galley(pos2(card.left() + 16.0, card.top() + 12.0), galley, t.text);

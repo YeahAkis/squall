@@ -7,13 +7,15 @@ use std::sync::Arc;
 use std::thread;
 
 use eframe::egui::{pos2, Color32, Context, CornerRadius, Rect, Ui, Visuals};
+use eframe::{App as EframeApp, Frame};
+use rfd::FileDialog;
 
 use crate::catalog::{Catalog, Query, Sort};
 use crate::cfg::{self, ConfigFile};
 use crate::deps::{updates, Update};
 use crate::ecosystem::Game;
 use crate::fsutil::{dir_size, write_atomic};
-use crate::ident::PackageId;
+use crate::ident::{PackageId, Version};
 use crate::interchange::{self, Pack, R2Profile};
 use crate::jobs::{Event, Job, Jobs};
 use crate::net::Http;
@@ -105,7 +107,7 @@ pub struct GameView {
     pub filter: String,
     pub browse: Browse,
     pub selected: Option<PackageId>,
-    pub chosen_version: Option<crate::ident::Version>,
+    pub chosen_version: Option<Version>,
     pub config: ConfigView,
     pub collapsed: bool,
     pub updates: Vec<Update>,
@@ -384,7 +386,7 @@ impl App {
         let sender = self.file_sender.clone();
         let ctx = self.ctx.clone();
         thread::spawn(move || {
-            let dialog = rfd::FileDialog::new().add_filter("Profile", &["r2z", "zip"]);
+            let dialog = FileDialog::new().add_filter("Profile", &["r2z", "zip"]);
             let choice = match save_name {
                 Some(name) => dialog.set_file_name(name).save_file().map(FileChoice::Save),
                 None => dialog.pick_file().map(FileChoice::Open),
@@ -581,18 +583,18 @@ impl App {
     }
 }
 
-impl eframe::App for App {
+impl EframeApp for App {
     fn clear_color(&self, _visuals: &Visuals) -> [f32; 4] {
         [0.0; 4]
     }
 
-    fn logic(&mut self, _ctx: &Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, _ctx: &Context, _frame: &mut Frame) {
         self.handle_events();
         self.handle_files();
         self.expire_toasts();
     }
 
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut Frame) {
         self.images.begin_frame(ui.ctx());
         self.update_theme();
         let window = ui.max_rect();

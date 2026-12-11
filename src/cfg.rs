@@ -1,4 +1,5 @@
 use std::fs;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 use crate::fsutil::walk_files;
@@ -61,7 +62,7 @@ impl ConfigFile {
                 section = line[1..line.len() - 1].to_string();
                 pending = Pending::default();
             } else if let Some((key, value)) = line.split_once('=') {
-                let finished = std::mem::take(&mut pending);
+                let finished = mem::take(&mut pending);
                 entries.push(finish_entry(
                     &section,
                     key.trim(),

@@ -8,7 +8,7 @@ use squall::interchange::{apply_files, read_code, read_file, write_file, GET_URL
 use squall::paths::Paths;
 use squall::profile::{self, InstalledMod, Profile};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tempfile::tempdir;
 
 const SAMPLE: &[u8] = include_bytes!("fixtures/sample.r2x");
@@ -23,7 +23,7 @@ fn sample_pack_bytes(extra: &[(&str, &[u8])]) -> Vec<u8> {
     zip_bytes(&entries)
 }
 
-fn write_pack(dir: &Path, extra: &[(&str, &[u8])]) -> std::path::PathBuf {
+fn write_pack(dir: &Path, extra: &[(&str, &[u8])]) -> PathBuf {
     let path = dir.join("pack.r2z");
     fs::write(&path, sample_pack_bytes(extra)).unwrap();
     path
@@ -105,7 +105,7 @@ trait ReadLossy {
     fn read_to_string_lossy(&self) -> String;
 }
 
-impl ReadLossy for std::path::PathBuf {
+impl ReadLossy for PathBuf {
     fn read_to_string_lossy(&self) -> String {
         fs::read_to_string(self).unwrap_or_default()
     }

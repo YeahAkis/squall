@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Label, Rect, RichText, ScrollArea,
-    Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    pos2, vec2, Align2, Color32, ComboBox, CornerRadius, CursorIcon, Id, Label, OpenUrl, Rect,
+    RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder,
 };
 
 use crate::catalog::{icon_url, Catalog};
 use crate::deps::dependents;
+use crate::ecosystem::Game;
 use crate::fsutil::{format_count, format_size};
 use crate::ident::{PackageId, VersionId};
 use crate::interchange::find_r2modman;
@@ -147,7 +148,7 @@ impl App {
         &mut self,
         ui: &mut Ui,
         rect: Rect,
-        game: &crate::ecosystem::Game,
+        game: &Game,
         profile: &Profile,
         size: u64,
         acts: &mut Vec<Act>,
@@ -947,7 +948,7 @@ impl App {
                         }
                         ui.add_space(6.0);
                         if package.releases.len() > 1 {
-                            eframe::egui::ComboBox::from_id_salt("version-picker")
+                            ComboBox::from_id_salt("version-picker")
                                 .selected_text(format!("Version {version}"))
                                 .width(inner.width())
                                 .show_ui(ui, |ui| {
@@ -1004,7 +1005,7 @@ impl App {
                             id.owner(),
                             id.name()
                         );
-                        ui.ctx().open_url(eframe::egui::OpenUrl::new_tab(url));
+                        ui.ctx().open_url(OpenUrl::new_tab(url));
                     }
                 }
 

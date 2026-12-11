@@ -8,7 +8,7 @@ use std::thread;
 
 use anyhow::{Context as _, Result};
 use eframe::egui::{ColorImage, Context, TextureHandle, TextureOptions};
-use image::imageops::FilterType;
+use image::imageops::{self, FilterType};
 
 use crate::fsutil::write_atomic;
 use crate::net::Http;
@@ -196,7 +196,7 @@ fn load(paths: &Paths, http: &dyn Http, request: &Request) -> Result<Decoded> {
     let resized = if width == image.width() {
         image.to_rgba8()
     } else {
-        image::imageops::resize(&image.to_rgba8(), width, height, FilterType::Triangle)
+        imageops::resize(&image.to_rgba8(), width, height, FilterType::Triangle)
     };
     let (w, h) = (resized.width() as usize, resized.height() as usize);
     let rgba = resized.into_raw();

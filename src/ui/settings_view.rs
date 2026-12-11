@@ -1,13 +1,13 @@
 use std::fs;
 
 use eframe::egui::{
-    pos2, vec2, Align2, CornerRadius, Id, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder,
+    pos2, vec2, Align2, CornerRadius, Id, OpenUrl, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder,
 };
 
 use crate::launch::{install_wrapper, wrapper_line};
 
 use super::app::{App, Screen};
-use super::kit::{button_at, draw_chevron_left, switch_at, ButtonKind};
+use super::kit::{button_at, draw_chevron_left, fit, switch_at, ButtonKind};
 use super::theme::{extrabold, monospace, regular, semibold};
 
 impl App {
@@ -177,7 +177,7 @@ impl App {
             t.text,
         );
         let folder = self.paths.data.display().to_string();
-        let shown = super::kit::fit(ui.painter(), &folder, &regular(12.0), width - 150.0);
+        let shown = fit(ui.painter(), &folder, &regular(12.0), width - 150.0);
         ui.painter().text(
             pos2(row.left() + 16.0, row.center().y + 10.0),
             Align2::LEFT_CENTER,
@@ -199,10 +199,8 @@ impl App {
         .clicked()
         {
             let _ = fs::create_dir_all(&self.paths.data);
-            ui.ctx().open_url(eframe::egui::OpenUrl::same_tab(format!(
-                "file://{}",
-                folder
-            )));
+            ui.ctx()
+                .open_url(OpenUrl::same_tab(format!("file://{}", folder)));
         }
         y += 64.0;
         let row = Rect::from_min_size(pos2(left, y), vec2(width, 56.0));
@@ -262,7 +260,7 @@ impl App {
             vec2(width - 32.0 - 84.0, 32.0),
         );
         ui.painter().rect_filled(field, CornerRadius::same(6), t.bg);
-        let shown = super::kit::fit(ui.painter(), &line, &monospace(12.0), field.width() - 20.0);
+        let shown = fit(ui.painter(), &line, &monospace(12.0), field.width() - 20.0);
         ui.painter().text(
             pos2(field.left() + 10.0, field.center().y),
             Align2::LEFT_CENTER,

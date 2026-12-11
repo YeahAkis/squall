@@ -2,7 +2,7 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Error as AnyError, Result};
 use ureq::Agent;
 
 pub trait Http: Send + Sync {
@@ -72,8 +72,9 @@ impl Http for WebHttp {
         let mut response = match self.agent.get(url).call() {
             Ok(response) => response,
             Err(ureq::Error::StatusCode(code)) => {
-                return Err(anyhow::Error::new(StatusError(code))
-                    .context(format!("request to {url} failed")))
+                return Err(
+                    AnyError::new(StatusError(code)).context(format!("request to {url} failed"))
+                )
             }
             Err(error) => return Err(anyhow!("request to {url} failed: {error}")),
         };

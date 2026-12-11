@@ -1,6 +1,9 @@
 #![allow(dead_code)]
 
 use anyhow::{anyhow, Result};
+use serde_json::Value;
+use squall::catalog::{Catalog, Package};
+use squall::ecosystem::{default_rules, Game};
 use squall::net::{Http, PostError, StatusError};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -99,8 +102,8 @@ pub fn gzip(bytes: &[u8]) -> Vec<u8> {
     encoder.finish().unwrap()
 }
 
-pub fn game(slug: &str) -> squall::ecosystem::Game {
-    squall::ecosystem::Game {
+pub fn game(slug: &str) -> Game {
+    Game {
         slug: slug.to_string(),
         name: slug.to_string(),
         folder: slug.to_string(),
@@ -108,7 +111,7 @@ pub fn game(slug: &str) -> squall::ecosystem::Game {
         steam_folder: slug.to_string(),
         exe_names: Vec::new(),
         index_url: format!("https://thunderstore.io/c/{slug}/api/v1/package-listing-index/"),
-        rules: squall::ecosystem::default_rules(),
+        rules: default_rules(),
         cover: None,
         hero: None,
     }
@@ -120,8 +123,8 @@ pub fn raw_package(
     description: &str,
     versions: &[(&str, &[&str], u64)],
     downloads_extra: &[(&str, &str)],
-) -> serde_json::Value {
-    let versions: Vec<serde_json::Value> = versions
+) -> Value {
+    let versions: Vec<Value> = versions
         .iter()
         .map(|(number, dependencies, downloads)| {
             serde_json::json!({
@@ -148,13 +151,13 @@ pub fn raw_package(
         "versions": versions
     });
     for (key, text) in downloads_extra {
-        value[*key] = serde_json::Value::String(text.to_string());
+        value[*key] = Value::String(text.to_string());
     }
     value
 }
 
-pub fn package(owner: &str, name: &str, versions: &[(&str, &[&str])]) -> squall::catalog::Package {
-    use squall::catalog::{Package, Release};
+pub fn package(owner: &str, name: &str, versions: &[(&str, &[&str])]) -> Package {
+    use squall::catalog::Release;
     use squall::ident::PackageId;
 
     Package {
@@ -185,8 +188,8 @@ pub fn package(owner: &str, name: &str, versions: &[(&str, &[&str])]) -> squall:
     }
 }
 
-pub fn catalog_of(packages: Vec<squall::catalog::Package>) -> squall::catalog::Catalog {
-    squall::catalog::Catalog::from_packages(packages)
+pub fn catalog_of(packages: Vec<Package>) -> Catalog {
+    Catalog::from_packages(packages)
 }
 
 pub fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {

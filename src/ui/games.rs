@@ -1,6 +1,6 @@
 use eframe::egui::{
     pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id, Rect, ScrollArea, Sense, Stroke,
-    StrokeKind, Ui,
+    StrokeKind, Ui, UiBuilder,
 };
 
 use crate::jobs::Job;
@@ -65,7 +65,7 @@ impl App {
         let mut opened = None;
         let mut pinned = None;
         let mut defaulted = None;
-        let mut child = ui.new_child(eframe::egui::UiBuilder::new().max_rect(body));
+        let mut child = ui.new_child(UiBuilder::new().max_rect(body));
         ScrollArea::vertical()
             .id_salt("games")
             .auto_shrink([false, false])

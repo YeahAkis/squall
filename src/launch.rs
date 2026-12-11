@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -170,12 +170,12 @@ pub fn wrapper_line(paths: &Paths) -> String {
 pub fn install_wrapper(paths: &Paths) -> Result<PathBuf> {
     let path = wrapper_path(paths);
     write_atomic(&path, WRAPPER_SCRIPT.as_bytes())?;
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+    fs::set_permissions(&path, Permissions::from_mode(0o755))?;
     Ok(path)
 }
 
 fn make_executable(path: &Path) -> Result<()> {
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+    fs::set_permissions(path, Permissions::from_mode(0o755))?;
     Ok(())
 }
 

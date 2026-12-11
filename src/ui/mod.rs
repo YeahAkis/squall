@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui::{vec2, ViewportBuilder};
+use eframe::{run_native, NativeOptions};
 
 use crate::net::Http;
 use crate::paths::Paths;
@@ -25,7 +26,7 @@ pub struct Env {
 }
 
 pub fn run(paths: Paths, http: Arc<dyn Http>, env: Env) -> eframe::Result {
-    let options = eframe::NativeOptions {
+    let options = NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title("squall")
             .with_app_id("squall")
@@ -35,7 +36,7 @@ pub fn run(paths: Paths, http: Arc<dyn Http>, env: Env) -> eframe::Result {
             .with_min_inner_size(vec2(720.0, 520.0)),
         ..Default::default()
     };
-    eframe::run_native(
+    run_native(
         "squall",
         options,
         Box::new(move |creation| {
