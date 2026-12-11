@@ -16,14 +16,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.dev.outputs.sha }}
-      build: ${{ steps.dev.outputs.build }}
+      sha: ${{ steps.main.outputs.sha }}
+      build: ${{ steps.main.outputs.build }}
     steps:
-      - id: dev
+      - id: main
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
-          sha="$(git ls-remote "$REPO_URL" refs/heads/dev | cut -f1)"
+          sha="$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)"
           built="$(git ls-remote "$REPO_URL" refs/tags/nightly | cut -f1)"
           build=true
           if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$sha" = "$built" ]; then
@@ -85,7 +85,7 @@ jobs:
           SHA: ${{ needs.check.outputs.sha }}
         run: |
           title="Nightly ${SHA::7}"
-          notes="Built from the dev branch at $SHA. It may be broken."
+          notes="Built from the main branch at $SHA. It may be broken."
 
           if gh release view nightly > /dev/null 2>&1; then
             gh release upload nightly dist/* --clobber

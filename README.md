@@ -31,7 +31,7 @@ Grab a file from the [latest release](https://github.com/YeahAkis/squall/release
 
 There's also a plain `.tar.gz` with just the binary and its files. The AppImage needs FUSE; if yours doesn't have it, run it with `--appimage-extract-and-run`.
 
-The [nightly build](https://github.com/YeahAkis/squall/releases/tag/nightly) is whatever is on the `dev` branch and may be broken.
+The [nightly build](https://github.com/YeahAkis/squall/releases/tag/nightly) is whatever is on the `main` branch and may be broken.
 
 ## Using it
 
