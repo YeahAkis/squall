@@ -2,6 +2,7 @@
 <component type="desktop-application">
   <id>io.github.yeahakis.squall</id>
   <name>squall</name>
+  <pkgname>squall</pkgname>
   <summary>Mod manager for Thunderstore games</summary>
   <developer id="io.github.yeahakis">
     <name>Akis</name>
