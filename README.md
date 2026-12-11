@@ -4,13 +4,13 @@ A small, fast mod manager for Thunderstore games on Linux. It targets BepInEx ga
 
 ## Using it
 
-1. Start `squall` and pick a game. Games installed in your Steam library are listed first.
+1. Start `squall` and pick a game. Games installed in your Steam library are listed first. Hover a game to **Pin** it to the top, or **Set default** to have squall open it on start.
 2. The first time you open a game it downloads the mod list from Thunderstore (about a minute for the biggest games). After that it only refreshes when something changed.
 3. **Mods** shows what the current profile has. Flip the switch to turn a mod off without removing it. **Browse** searches all of Thunderstore. **Config** edits the settings files mods create.
 4. Press **PLAY** to start the game through Steam with the profile's mods, or **Vanilla** to start it without them.
 5. Profiles are the tabs under the banner. `+` makes a new one, right-click renames or deletes. **Share** makes a code (or a file) that a friend can paste into **Import code or file**. r2modman profiles on this computer show up in the import dialog.
 
-The banner image of each game sets the accent colors of the window and tints the dark background slightly.
+Each game's page takes its colors from the game's banner. Turn off **Match the game banner** in Settings if you want the same dark look everywhere.
 
 ## Proton and native games
 
