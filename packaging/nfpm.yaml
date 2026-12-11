@@ -5,6 +5,7 @@ version: ${VERSION}
 version_schema: none
 release: "1"
 maintainer: Akis <yeahakis@proton.me>
+vendor: Akis
 description: Mod manager for Thunderstore games on Linux
 homepage: https://github.com/YeahAkis/squall
 license: GPL-3.0-only
@@ -19,6 +20,10 @@ contents:
     dst: /usr/share/applications/squall.desktop
   - src: @stage@/logo.svg
     dst: /usr/share/icons/hicolor/scalable/apps/squall.svg
+  - src: @stage@/logo.png
+    dst: /usr/share/icons/hicolor/512x512/apps/squall.png
+  - src: @stage@/io.github.yeahakis.squall.metainfo.xml
+    dst: /usr/share/metainfo/io.github.yeahakis.squall.metainfo.xml
   - src: @stage@/LICENSE
     dst: /usr/share/licenses/squall/LICENSE
 

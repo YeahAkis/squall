@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.yeahakis.squall</id>
+  <name>squall</name>
+  <summary>Mod manager for Thunderstore games</summary>
+  <developer id="io.github.yeahakis">
+    <name>Akis</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>squall is a mod manager for Thunderstore games on Linux. Pick a game, browse its mods, and install them into profiles you can launch from the app.</p>
+  </description>
+  <launchable type="desktop-id">squall.desktop</launchable>
+  <icon type="stock">squall</icon>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <url type="homepage">https://github.com/YeahAkis/squall</url>
+  <url type="bugtracker">https://github.com/YeahAkis/squall/issues</url>
+  <provides>
+    <binary>squall</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-11"/>
+  </releases>
+</component>

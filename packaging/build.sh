@@ -12,7 +12,8 @@ cargo build --release --locked
 
 rm -rf "$dist" "$target/stage"
 mkdir -p "$dist" "$target/stage"
-cp "$target/release/squall" assets/squall.desktop assets/logo.svg assets/logo.png LICENSE "$target/stage/"
+cp "$target/release/squall" assets/squall.desktop assets/logo.svg assets/logo.png \
+  assets/io.github.yeahakis.squall.metainfo.xml LICENSE "$target/stage/"
 
 sed "s|@stage@|$target/stage|g" packaging/nfpm.yaml > "$target/nfpm.yaml"
 nfpm package -f "$target/nfpm.yaml" -p deb -t "$dist/squall-$label-amd64.deb"
@@ -30,6 +31,7 @@ rm -rf "$appdir"
 install -Dm755 "$target/release/squall" "$appdir/usr/bin/squall"
 install -Dm644 assets/squall.desktop "$appdir/usr/share/applications/squall.desktop"
 install -Dm644 assets/logo.png "$appdir/usr/share/icons/hicolor/512x512/apps/squall.png"
+install -Dm644 assets/io.github.yeahakis.squall.metainfo.xml "$appdir/usr/share/metainfo/io.github.yeahakis.squall.metainfo.xml"
 cp assets/squall.desktop "$appdir/squall.desktop"
 cp assets/logo.png "$appdir/squall.png"
 ln -s usr/bin/squall "$appdir/AppRun"
