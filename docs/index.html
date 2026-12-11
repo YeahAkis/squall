@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>squall</title>
+  <meta name="description" content="A small, fast mod manager for Thunderstore games on Linux.">
+  <meta name="theme-color" content="#F0502D">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <nav class="wrap">
+      <a href="https://github.com/YeahAkis/squall">Source</a>
+      <a href="https://github.com/YeahAkis/squall/releases">Releases</a>
+    </nav>
+    <div class="wrap intro">
+      <div>
+        <h1>squall</h1>
+        <p>A small, fast mod manager for Thunderstore games on Linux.</p>
+        <a class="button" id="download" href="https://github.com/YeahAkis/squall/releases/latest">Download</a>
+        <p class="small">Free and open source. <a href="#install">rpm, deb, Arch and more</a></p>
+      </div>
+      <img src="img/mark.svg" alt="" width="360" height="248">
+    </div>
+  </header>
+
+  <main>
+    <section class="screens wrap">
+      <img src="img/games.webp" alt="Game list" width="1400" height="950">
+      <img src="img/mods.webp" alt="Installed mods for Lethal Company" width="1400" height="950">
+      <img src="img/browse.webp" alt="Browsing Thunderstore for PEAK" width="1400" height="950">
+      <img src="img/config.webp" alt="Config editor" width="1400" height="950">
+    </section>
+
+    <section class="wrap text">
+      <h2>What it does</h2>
+      <ul>
+        <li>Browses and installs mods from Thunderstore, with their dependencies</li>
+        <li>Keeps separate profiles for every game</li>
+        <li>Shares profiles as a code or a file, and imports yours from r2modman</li>
+        <li>Edits mod config files without opening a text editor</li>
+        <li>Starts the game through Steam, with mods or without</li>
+        <li>Takes each page's colors from the game you're looking at</li>
+      </ul>
+    </section>
+
+    <section class="wrap text">
+      <h2>Proton just works</h2>
+      <p>For Windows games, squall copies the mod loader into the game folder and sets the one DLL override Proton needs. Start the game once from Steam first, then press <b>Play</b>.</p>
+      <p>Games that run natively need a single launch option, which squall gives you to paste.</p>
+    </section>
+
+    <section class="wrap text" id="install">
+      <h2>Install</h2>
+      <p>64-bit x86 only.</p>
+      <ul>
+        <li><a data-asset=".rpm" href="https://github.com/YeahAkis/squall/releases/latest">rpm</a> for Fedora and Nobara</li>
+        <li><a data-asset=".deb" href="https://github.com/YeahAkis/squall/releases/latest">deb</a> for Ubuntu, Debian and Mint</li>
+        <li><a data-asset=".pkg.tar.zst" href="https://github.com/YeahAkis/squall/releases/latest">pkg.tar.zst</a> for Arch and friends</li>
+        <li><a data-asset=".AppImage" href="https://github.com/YeahAkis/squall/releases/latest">AppImage</a> for Steam Deck and everything else</li>
+        <li><a data-asset=".tar.gz" href="https://github.com/YeahAkis/squall/releases/latest">tar.gz</a> if you'd rather place the files yourself</li>
+      </ul>
+      <p>Feeling brave? There's a <a href="https://github.com/YeahAkis/squall/releases/tag/nightly">nightly build</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>Licensed under the <a href="https://github.com/YeahAkis/squall/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p>Not affiliated with or endorsed by Thunderstore or Valve. Game art belongs to its owners.</p>
+  </footer>
+
+  <script>
+    fetch("https://api.github.com/repos/YeahAkis/squall/releases/latest")
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(release => {
+        const find = suffix => release.assets.find(asset => asset.name.endsWith(suffix));
+        document.querySelectorAll("[data-asset]").forEach(link => {
+          const asset = find(link.dataset.asset);
+          if (asset) link.href = asset.browser_download_url;
+        });
+        const image = find(".AppImage");
+        if (!image) return;
+        const button = document.getElementById("download");
+        button.href = image.browser_download_url;
+        button.textContent = "Download " + release.tag_name.replace("v", "") + " (" + Math.round(image.size / 1048576) + " MB)";
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
