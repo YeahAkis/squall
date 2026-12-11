@@ -1,4 +1,4 @@
-# squall
+![squall](assets/banner.png)
 
 A small, fast mod manager for Thunderstore games on Linux. It targets BepInEx games that you own on Steam (Lethal Company, PEAK, and so on), runs natively, and gives each game its own profiles.
 

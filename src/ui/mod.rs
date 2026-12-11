@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui::{vec2, ViewportBuilder};
+use eframe::icon_data::from_png_bytes;
 use eframe::{run_native, NativeOptions};
 
 use crate::net::Http;
@@ -25,9 +26,13 @@ pub struct Env {
     pub config_home: PathBuf,
 }
 
+const ICON: &[u8] = include_bytes!("../../assets/logo.png");
+
 pub fn run(paths: Paths, http: Arc<dyn Http>, env: Env) -> eframe::Result {
+    let icon = from_png_bytes(ICON).unwrap_or_default();
     let options = NativeOptions {
         viewport: ViewportBuilder::default()
+            .with_icon(icon)
             .with_title("squall")
             .with_app_id("squall")
             .with_decorations(false)
