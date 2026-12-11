@@ -1,0 +1,96 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.dev.outputs.sha }}
+      build: ${{ steps.dev.outputs.build }}
+    steps:
+      - id: dev
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          sha="$(git ls-remote "$REPO_URL" refs/heads/dev | cut -f1)"
+          built="$(git ls-remote "$REPO_URL" refs/tags/nightly | cut -f1)"
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$sha" = "$built" ]; then
+            build=false
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Install build tools
+        run: |
+          ./packaging/setup.sh
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          base="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          export VERSION="$base+git$(git rev-list --count HEAD).$(git rev-parse --short HEAD)"
+          LABEL=nightly ./packaging/build.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: target/dist/
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          title="Nightly ${SHA::7}"
+          notes="Built from the dev branch at $SHA. It may be broken."
+
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release upload nightly dist/* --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/nightly" -f sha="$SHA" -F force=true || true
+            gh release edit nightly --title "$title" --notes "$notes" --target "$SHA" --prerelease --draft=false
+          else
+            gh release create nightly dist/* --title "$title" --notes "$notes" --target "$SHA" --prerelease --latest=false
+          fi
