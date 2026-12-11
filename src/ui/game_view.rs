@@ -753,7 +753,11 @@ impl App {
         acts: &mut Vec<Act>,
     ) {
         let t = self.theme;
-        ui.painter().rect_filled(rect, 0.0, t.panel);
+        let rounding = CornerRadius {
+            se: self.corner,
+            ..CornerRadius::ZERO
+        };
+        ui.painter().rect_filled(rect, rounding, t.panel);
         ui.painter().line_segment(
             [rect.left_top(), rect.left_bottom()],
             Stroke::new(1.0, t.line),

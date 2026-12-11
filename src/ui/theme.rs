@@ -150,6 +150,7 @@ pub fn apply(ctx: &Context, theme: &Theme) {
         style.spacing.button_padding = [12.0, 6.0].into();
         style.spacing.scroll.bar_width = 8.0;
         style.spacing.scroll.floating = true;
+        style.spacing.scroll.bar_outer_margin = 4.0;
 
         let visuals = &mut style.visuals;
         visuals.panel_fill = theme.bg;

@@ -1,6 +1,7 @@
 #![allow(deprecated)]
 mod app;
 mod browse;
+pub mod chrome;
 mod config_view;
 mod dialogs;
 mod game_view;
@@ -28,6 +29,8 @@ pub fn run(paths: Paths, http: Arc<dyn Http>, env: Env) -> eframe::Result {
         viewport: ViewportBuilder::default()
             .with_title("squall")
             .with_app_id("squall")
+            .with_decorations(false)
+            .with_transparent(true)
             .with_inner_size(vec2(1120.0, 780.0))
             .with_min_inner_size(vec2(720.0, 520.0)),
         ..Default::default()

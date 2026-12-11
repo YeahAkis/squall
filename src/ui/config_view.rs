@@ -41,7 +41,11 @@ impl App {
         }
 
         let list = Rect::from_min_size(rect.min, vec2(LIST_WIDTH, rect.height()));
-        ui.painter().rect_filled(list, 0.0, t.panel);
+        let rounding = CornerRadius {
+            sw: self.corner,
+            ..CornerRadius::ZERO
+        };
+        ui.painter().rect_filled(list, rounding, t.panel);
         ui.painter().line_segment(
             [list.right_top(), list.right_bottom()],
             Stroke::new(1.0, t.line),

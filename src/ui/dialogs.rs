@@ -1,8 +1,8 @@
 use std::mem;
 
 use eframe::egui::{
-    pos2, vec2, Align2, Context, CornerRadius, CursorIcon, Frame, Id, Key, Label, Margin, Modal,
-    Rect, RichText, Sense, Stroke, TextEdit, Ui,
+    pos2, vec2, Align2, Color32, Context, CornerRadius, CursorIcon, Frame, Id, Key, Label, Margin,
+    Modal, Rect, RichText, Sense, Stroke, TextEdit, Ui,
 };
 
 use crate::jobs::Job;
@@ -87,7 +87,10 @@ impl App {
         let mut keep = true;
         let mut next: Option<Dialog> = None;
         let mut dialog = dialog;
-        let response = Modal::new(Id::new("dialog")).frame(dialog_frame(&t)).show(ctx, |ui| {
+        let modal = Modal::new(Id::new("dialog"))
+            .backdrop_color(Color32::TRANSPARENT)
+            .frame(dialog_frame(&t));
+        let response = modal.show(ctx, |ui| {
             ui.set_width(400.0);
             match &mut dialog {
                 Dialog::NewProfile(name) => {

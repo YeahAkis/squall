@@ -6,7 +6,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::{pos2, Color32, Context, CornerRadius, Rect, Ui, Visuals};
 
 use crate::catalog::{Catalog, Query, Sort};
 use crate::cfg::{self, ConfigFile};
@@ -23,6 +23,7 @@ use crate::profile::{self, Profile};
 use crate::settings::Settings;
 use crate::steam::Steam;
 
+use super::chrome::{corner_radius, is_maximized, TITLE_HEIGHT};
 use super::images::Images;
 use super::theme::{self, Theme};
 use super::Env;
@@ -148,6 +149,7 @@ pub struct App {
     pub file_receiver: Receiver<FileChoice>,
     pub previous_screen: Screen,
     pub neutral: bool,
+    pub corner: u8,
     pub dialog_seen: Option<Discriminant<Dialog>>,
 }
 
@@ -198,6 +200,7 @@ impl App {
             file_receiver,
             previous_screen: Screen::Games,
             neutral: true,
+            corner: corner_radius(false),
             dialog_seen: None,
         }
     }
@@ -579,6 +582,10 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _visuals: &Visuals) -> [f32; 4] {
+        [0.0; 4]
+    }
+
     fn logic(&mut self, _ctx: &Context, _frame: &mut eframe::Frame) {
         self.handle_events();
         self.handle_files();
@@ -588,15 +595,23 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.images.begin_frame(ui.ctx());
         self.update_theme();
-        let full = ui.max_rect();
-        ui.painter().rect_filled(full, 0.0, self.theme.bg);
+        let window = ui.max_rect();
+        self.corner = corner_radius(is_maximized(ui.ctx()));
+        let rounding = CornerRadius::same(self.corner);
+        ui.painter().rect_filled(window, rounding, self.theme.bg);
+        let full = Rect::from_min_max(pos2(window.left(), window.top() + TITLE_HEIGHT), window.max);
         match self.screen {
             Screen::Games => self.games_screen(ui, full),
             Screen::Game => self.game_screen(ui, full),
             Screen::Settings => self.settings_screen(ui, full),
         }
         self.status_overlay(ui, full);
+        if self.dialog.is_some() {
+            ui.painter()
+                .rect_filled(window, rounding, Color32::from_black_alpha(100));
+        }
         self.dialogs(ui.ctx());
+        self.window_frame(ui.ctx(), window);
     }
 }
 
