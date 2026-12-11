@@ -1,9 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use crate::ecosystem::Game;
 use crate::fsutil::write_atomic;
 use crate::paths::Paths;
 
@@ -15,6 +16,10 @@ pub struct Settings {
     pub show_deprecated: bool,
     #[serde(default)]
     pub last_profile: HashMap<String, String>,
+    #[serde(default)]
+    pub pinned: Vec<String>,
+    #[serde(default)]
+    pub default_game: Option<String>,
 }
 
 impl Settings {
@@ -30,5 +35,35 @@ impl Settings {
             &paths.data.join("settings.json"),
             &serde_json::to_vec_pretty(self)?,
         )
+    }
+
+    pub fn is_pinned(&self, slug: &str) -> bool {
+        self.pinned.iter().any(|pinned| pinned == slug)
+    }
+
+    pub fn toggle_pin(&mut self, slug: &str) {
+        if self.is_pinned(slug) {
+            self.pinned.retain(|pinned| pinned != slug);
+        } else {
+            self.pinned.push(slug.to_string());
+        }
+    }
+
+    pub fn is_default_game(&self, slug: &str) -> bool {
+        self.default_game.as_deref() == Some(slug)
+    }
+
+    pub fn toggle_default(&mut self, slug: &str) {
+        self.default_game = (!self.is_default_game(slug)).then(|| slug.to_string());
+    }
+
+    pub fn order(&self, games: &mut [Game], installed: &HashSet<u32>) {
+        games.sort_by_cached_key(|game| {
+            (
+                !self.is_pinned(&game.slug),
+                !installed.contains(&game.steam_id),
+                game.name.to_lowercase(),
+            )
+        });
     }
 }

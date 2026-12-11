@@ -56,6 +56,28 @@ pub fn wrapped(
     painter.layout(text.to_string(), font, color, width)
 }
 
+pub fn chip_at(ui: &Ui, id: Id, rect: Rect, theme: &Theme, label: &str, active: bool) -> Response {
+    let response = ui
+        .interact(rect, id, Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let fill = match (active, response.hovered()) {
+        (true, false) => theme.accent,
+        (true, true) => theme.accent_hover,
+        (false, false) => Color32::from_black_alpha(170),
+        (false, true) => Color32::from_black_alpha(230),
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(5), fill);
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        semibold(11.5),
+        Color32::WHITE,
+    );
+    response
+}
+
 pub fn button_at(
     ui: &Ui,
     id: Id,

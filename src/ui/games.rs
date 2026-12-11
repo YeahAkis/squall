@@ -6,7 +6,9 @@ use eframe::egui::{
 use crate::jobs::Job;
 
 use super::app::App;
-use super::kit::{button_at, draw_texture, fit, search_field, spinner, ButtonKind};
+use super::kit::{
+    button_at, chip_at, draw_texture, fit, search_field, spinner, text_width, ButtonKind,
+};
 use super::theme::{extrabold, regular, semibold};
 
 const GAP: f32 = 16.0;
@@ -61,6 +63,8 @@ impl App {
         let card_height = (card_width * 0.44).clamp(110.0, 150.0);
         let rows = games.len().div_ceil(columns);
         let mut opened = None;
+        let mut pinned = None;
+        let mut defaulted = None;
         let mut child = ui.new_child(eframe::egui::UiBuilder::new().max_rect(body));
         ScrollArea::vertical()
             .id_salt("games")
@@ -133,7 +137,8 @@ impl App {
                                 Color32::from_gray(170)
                             },
                         );
-                        if response.hovered() {
+                        let hovered = ui.rect_contains_pointer(card);
+                        if hovered {
                             painter.rect_stroke(
                                 card,
                                 CornerRadius::same(8),
@@ -144,9 +149,59 @@ impl App {
                         if response.clicked() {
                             opened = Some(game.clone());
                         }
+                        let is_pinned = self.settings.is_pinned(&game.slug);
+                        let is_default = self.settings.is_default_game(&game.slug);
+                        let mut right = card.right() - 8.0;
+                        for (key, active, label, hint, action) in [
+                            (
+                                "pin",
+                                is_pinned,
+                                if is_pinned { "Pinned" } else { "Pin" },
+                                if is_pinned {
+                                    "Unpin"
+                                } else {
+                                    "Keep at the top of the list"
+                                },
+                                &mut pinned,
+                            ),
+                            (
+                                "default",
+                                is_default,
+                                if is_default { "Default" } else { "Set default" },
+                                if is_default {
+                                    "Stop opening this game when squall starts"
+                                } else {
+                                    "Open this game when squall starts"
+                                },
+                                &mut defaulted,
+                            ),
+                        ] {
+                            if !hovered && !active {
+                                continue;
+                            }
+                            let width = text_width(ui.painter(), label, &semibold(11.5)) + 18.0;
+                            let chip = Rect::from_min_size(
+                                pos2(right - width, card.top() + 8.0),
+                                vec2(width, 22.0),
+                            );
+                            right = chip.left() - 6.0;
+                            let id = Id::new(("game-chip", key, &game.slug));
+                            if chip_at(ui, id, chip, &t, label, active)
+                                .on_hover_text(hint)
+                                .clicked()
+                            {
+                                *action = Some(game.slug.clone());
+                            }
+                        }
                     }
                 }
             });
+        if let Some(slug) = pinned {
+            self.toggle_pin(&slug);
+        }
+        if let Some(slug) = defaulted {
+            self.toggle_default_game(&slug);
+        }
         if let Some(game) = opened {
             self.open_game(game);
         }

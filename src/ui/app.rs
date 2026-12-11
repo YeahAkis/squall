@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::mem::Discriminant;
+use std::mem::{self, Discriminant};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -134,6 +134,7 @@ pub struct App {
     pub installed_games: HashSet<u32>,
     pub games_loading: bool,
     pub games_filter: String,
+    pub default_pending: bool,
     pub catalogs: HashMap<String, Arc<Catalog>>,
     pub syncing: HashSet<String>,
     pub sync_errors: HashMap<String, String>,
@@ -183,6 +184,7 @@ impl App {
             installed_games: HashSet::new(),
             games_loading: true,
             games_filter: String::new(),
+            default_pending: true,
             catalogs: HashMap::new(),
             syncing: HashSet::new(),
             sync_errors: HashMap::new(),
@@ -264,6 +266,37 @@ impl App {
         });
         self.screen = Screen::Game;
         self.refresh_derived();
+    }
+
+    fn open_default_game(&mut self) {
+        if !mem::take(&mut self.default_pending) || self.view.is_some() {
+            return;
+        }
+        let game = self
+            .games
+            .iter()
+            .find(|game| self.settings.is_default_game(&game.slug))
+            .cloned();
+        if let Some(game) = game {
+            self.open_game(game);
+        }
+    }
+
+    pub fn toggle_pin(&mut self, slug: &str) {
+        self.settings.toggle_pin(slug);
+        self.settings.order(&mut self.games, &self.installed_games);
+        self.save_settings();
+    }
+
+    pub fn toggle_default_game(&mut self, slug: &str) {
+        self.settings.toggle_default(slug);
+        self.save_settings();
+    }
+
+    fn save_settings(&mut self) {
+        if let Err(error) = self.settings.save(&self.paths) {
+            self.toast(format!("Could not save settings: {error:#}"), true);
+        }
     }
 
     pub fn leave_game(&mut self) {
@@ -374,8 +407,8 @@ impl App {
                             .collect();
                     }
                     self.games = games;
-                    self.games
-                        .sort_by_key(|game| !self.installed_games.contains(&game.steam_id));
+                    self.settings.order(&mut self.games, &self.installed_games);
+                    self.open_default_game();
                 }
                 Event::CatalogReady { slug, catalog } => {
                     self.catalogs.insert(slug, catalog);
