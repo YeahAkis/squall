@@ -1,6 +1,37 @@
-![squall](assets/banner.png)
+<img src="./assets/banner.png" width="100%" alt="squall"/>
 
-A small, fast mod manager for Thunderstore games on Linux. It targets BepInEx games that you own on Steam (Lethal Company, PEAK, and so on), runs natively, and gives each game its own profiles.
+<div align="center">
+    <p><b>A small, fast mod manager for Thunderstore games on Linux.</b></p>
+    <a href="https://github.com/YeahAkis/squall/releases/latest"><img src="https://img.shields.io/badge/download-1.0-F0502D?style=for-the-badge&labelColor=161617" alt="Download"/></a>
+    <a href="https://github.com/YeahAkis/squall/releases/tag/nightly"><img src="https://img.shields.io/badge/build-nightly-ECECEC?style=for-the-badge&labelColor=161617" alt="Nightly build"/></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ECECEC?style=for-the-badge&labelColor=161617" alt="GPL-3.0"/></a>
+</div>
+
+<br/>
+
+<p align="center">
+  <img src="./docs/img/games.webp" width="49%" alt="Game list"/>
+  <img src="./docs/img/mods.webp" width="49%" alt="Installed mods"/>
+  <img src="./docs/img/browse.webp" width="49%" alt="Browsing Thunderstore"/>
+  <img src="./docs/img/config.webp" width="49%" alt="Config editor"/>
+</p>
+
+It targets BepInEx games that you own on Steam (Lethal Company, PEAK, and so on), runs natively, and gives each game its own profiles.
+
+## Install
+
+Grab a file from the [latest release](https://github.com/YeahAkis/squall/releases/latest). All of them are 64-bit x86.
+
+| You have | Get | Then |
+| --- | --- | --- |
+| Fedora, Nobara | `.rpm` | `sudo dnf install ./squall-*.rpm` |
+| Ubuntu, Debian, Mint, Pop!_OS | `.deb` | `sudo apt install ./squall-*.deb` |
+| Arch, CachyOS, EndeavourOS | `.pkg.tar.zst` | `sudo pacman -U squall-*.pkg.tar.zst` |
+| Steam Deck, or anything else | `.AppImage` | `chmod +x squall-*.AppImage` and run it |
+
+There's also a plain `.tar.gz` with just the binary and its files. The AppImage needs FUSE; if yours doesn't have it, run it with `--appimage-extract-and-run`.
+
+The [nightly build](https://github.com/YeahAkis/squall/releases/tag/nightly) is whatever is on the `dev` branch and may be broken.
 
 ## Using it
 
@@ -30,13 +61,15 @@ cargo build --release
 cargo test
 ```
 
-To install it with an app menu entry and icon:
+To install your own build with an app menu entry and icon:
 
 ```
 cargo install --path .
 install -Dm644 assets/squall.desktop ~/.local/share/applications/squall.desktop
 install -Dm644 assets/logo.svg ~/.local/share/icons/hicolor/scalable/apps/squall.svg
 ```
+
+The release files come from `packaging/build.sh`, which expects Ubuntu 22.04 so the result also runs on older distros. `packaging/setup.sh` installs what it needs.
 
 ## License
 
