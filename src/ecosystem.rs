@@ -122,7 +122,7 @@ fn parse_game(slug: &str, entry: &Value) -> Option<Game> {
     if !loader.eq_ignore_ascii_case("bepinex") {
         return None;
     }
-    let steam_id = steam_id(entry, r2)?;
+    let steam_id = steam_id(entry, r2);
     let rules = r2
         .get("installRules")
         .and_then(Value::as_array)
@@ -174,27 +174,38 @@ fn parse_game(slug: &str, entry: &Value) -> Option<Game> {
     })
 }
 
-fn steam_id(entry: &Value, r2: &Value) -> Option<u32> {
-    let from_distributions = entry
-        .get("distributions")
-        .and_then(Value::as_array)
-        .and_then(|list| {
-            list.iter().find_map(|item| {
-                let platform = text(item, "platform")?;
-                if !platform.starts_with("steam") {
-                    return None;
-                }
-                text(item, "identifier")?.parse::<u32>().ok()
+fn steam_id(entry: &Value, r2: &Value) -> u32 {
+    find_steam_id(entry)
+        .or_else(|| {
+            r2.get("steamId").and_then(|value| {
+                value
+                    .as_u64()
+                    .map(|id| id as u32)
+                    .or_else(|| value.as_str()?.parse().ok())
             })
-        });
-    from_distributions.or_else(|| {
-        r2.get("steamId").and_then(|value| {
-            value
-                .as_u64()
-                .map(|id| id as u32)
-                .or_else(|| value.as_str()?.parse().ok())
         })
-    })
+        .unwrap_or(0)
+}
+
+fn find_steam_id(value: &Value) -> Option<u32> {
+    match value {
+        Value::Object(map) => {
+            let is_steam = map
+                .get("platform")
+                .and_then(Value::as_str)
+                .is_some_and(|platform| platform.starts_with("steam"));
+            if is_steam {
+                let identifier = map.get("identifier")?;
+                return identifier
+                    .as_u64()
+                    .map(|id| id as u32)
+                    .or_else(|| identifier.as_str()?.parse().ok());
+            }
+            map.values().find_map(find_steam_id)
+        }
+        Value::Array(items) => items.iter().find_map(find_steam_id),
+        _ => None,
+    }
 }
 
 fn parse_rule(value: &Value) -> Rule {

@@ -117,6 +117,8 @@ impl App {
                         );
                         let status = if installed {
                             "In your Steam library"
+                        } else if game.steam_id == 0 {
+                            "Not on Steam"
                         } else {
                             "Not installed"
                         };

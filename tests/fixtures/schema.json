@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "0.0.2",
+  "games": {
+    "lethal-company": {
+      "uuid": "b0a5b0a5-0000-4000-8000-000000000001",
+      "label": "Lethal Company",
+      "meta": { "displayName": "Lethal Company", "iconUrl": "LethalCompany.png" },
+      "distributions": [
+        { "platform": "steam-direct", "identifier": "1966720" }
+      ],
+      "thunderstore": {
+        "displayName": "Lethal Company",
+        "meta": { "cover": "lethal-company/cover.png", "hero": "lethal-company/hero.png" }
+      },
+      "r2modman": [
+        {
+          "internalFolderName": "LethalCompany",
+          "dataFolderName": "Lethal Company_Data",
+          "settingsIdentifier": "LethalCompany",
+          "packageIndex": "https://thunderstore.io/c/lethal-company/api/v1/package-listing-index/",
+          "steamFolderName": "Lethal Company",
+          "exeNames": ["Lethal Company.exe"],
+          "gameInstancetype": "game",
+          "packageLoader": "bepinex",
+          "installRules": [
+            { "route": "BepInEx/plugins", "defaultFileExtensions": [".dll"], "trackingMethod": "subdir", "subRoutes": [], "isDefaultLocation": true },
+            { "route": "BepInEx/monomod", "defaultFileExtensions": [".mm.dll"], "trackingMethod": "subdir", "subRoutes": [], "isDefaultLocation": false },
+            { "route": "BepInEx/patchers", "defaultFileExtensions": [], "trackingMethod": "subdir", "subRoutes": [], "isDefaultLocation": false },
+            { "route": "BepInEx/config", "defaultFileExtensions": [".cfg"], "trackingMethod": "none", "subRoutes": [], "isDefaultLocation": false }
+          ]
+        }
+      ]
+    },
+    "peak": {
+      "uuid": "b0a5b0a5-0000-4000-8000-000000000002",
+      "label": "PEAK",
+      "distributions": [
+        { "platform": "steam-direct", "identifier": "3527290" }
+      ],
+      "thunderstore": { "meta": { "cover": "peak/cover.png", "hero": "peak/hero.png" } },
+      "r2modman": [
+        {
+          "internalFolderName": "PEAK",
+          "steamFolderName": "PEAK",
+          "exeNames": ["PEAK.exe"],
+          "packageLoader": "bepinex",
+          "installRules": [
+            { "route": "BepInEx/plugins", "defaultFileExtensions": [".dll"], "trackingMethod": "subdir", "subRoutes": [], "isDefaultLocation": true },
+            { "route": "BepInEx/config", "defaultFileExtensions": [".cfg"], "trackingMethod": "none", "subRoutes": [], "isDefaultLocation": false }
+          ]
+        }
+      ]
+    },
+    "bonelab": {
+      "uuid": "b0a5b0a5-0000-4000-8000-000000000003",
+      "label": "BONELAB",
+      "distributions": [
+        { "platform": "steam-direct", "identifier": "1592190" }
+      ],
+      "r2modman": [
+        {
+          "internalFolderName": "BONELAB",
+          "steamFolderName": "BONELAB",
+          "exeNames": ["BONELAB_Steam_Windows64.exe"],
+          "packageLoader": "melonloader",
+          "installRules": []
+        }
+      ]
+    },
+    "no-steam": {
+      "uuid": "b0a5b0a5-0000-4000-8000-000000000004",
+      "label": "Epic Only",
+      "distributions": [
+        { "platform": "epic-games-store", "identifier": "abc" }
+      ],
+      "r2modman": [
+        { "internalFolderName": "EpicOnly", "packageLoader": "bepinex", "installRules": [] }
+      ]
+    }
+  },
+  "modloaderPackages": [
+    { "packageId": "BepInEx-BepInExPack", "rootFolder": "BepInExPack", "loader": "bepinex" },
+    { "packageId": "LavaGang-MelonLoader", "rootFolder": "", "loader": "melonloader" }
+  ]
+}

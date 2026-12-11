@@ -1172,7 +1172,14 @@ impl App {
             return;
         };
         if !self.installed_games.contains(&view.game.steam_id) {
-            let message = format!("{} is not installed in Steam.", view.game.name);
+            let message = if view.game.steam_id == 0 {
+                format!(
+                    "{} can only be launched through Steam, and it isn't a Steam game.",
+                    view.game.name
+                )
+            } else {
+                format!("{} is not installed in Steam.", view.game.name)
+            };
             self.toast(message, true);
             return;
         }
