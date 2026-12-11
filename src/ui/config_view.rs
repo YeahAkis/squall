@@ -172,6 +172,7 @@ impl App {
                         vec2(control_width, 28.0),
                     );
                     let mut new_value: Option<String> = None;
+                    let mut controls = ui.new_child(UiBuilder::new().max_rect(row));
                     match &entry.kind {
                         Kind::Bool => {
                             let on = entry.value.eq_ignore_ascii_case("true");
@@ -188,7 +189,7 @@ impl App {
                         Kind::Number { float, min, max } => {
                             let mut value: f64 = entry.value.parse().unwrap_or(0.0);
                             let before = value;
-                            ui.scope_builder(UiBuilder::new().max_rect(control), |ui| {
+                            controls.scope_builder(UiBuilder::new().max_rect(control), |ui| {
                                 let mut drag = DragValue::new(&mut value);
                                 if let (Some(low), Some(high)) = (min, max) {
                                     drag = drag.range(*low..=*high);
@@ -209,7 +210,7 @@ impl App {
                             }
                         }
                         Kind::Choice(options) => {
-                            ui.scope_builder(UiBuilder::new().max_rect(control), |ui| {
+                            controls.scope_builder(UiBuilder::new().max_rect(control), |ui| {
                                 ComboBox::from_id_salt(("cfg-choice", index))
                                     .width(control_width)
                                     .selected_text(entry.value.clone())
@@ -227,7 +228,7 @@ impl App {
                         }
                         Kind::Text => {
                             let mut text = entry.value.clone();
-                            ui.scope_builder(UiBuilder::new().max_rect(control), |ui| {
+                            controls.scope_builder(UiBuilder::new().max_rect(control), |ui| {
                                 let edit =
                                     TextEdit::singleline(&mut text).desired_width(control_width);
                                 if ui.add_sized(vec2(control_width, 28.0), edit).changed() {
