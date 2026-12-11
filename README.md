@@ -30,6 +30,14 @@ cargo build --release
 cargo test
 ```
 
+To install it with an app menu entry and icon:
+
+```
+cargo install --path .
+install -Dm644 assets/squall.desktop ~/.local/share/applications/squall.desktop
+install -Dm644 assets/logo.svg ~/.local/share/icons/hicolor/scalable/apps/squall.svg
+```
+
 ## License
 
 GPL-3.0-only, see `LICENSE`.

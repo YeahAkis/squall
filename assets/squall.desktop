@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=squall
+Comment=Mod manager for Thunderstore games
+Exec=squall
+Icon=squall
+Terminal=false
+Categories=Game;
+StartupWMClass=squall
