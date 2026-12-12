@@ -1,9 +1,9 @@
 use eframe::egui::{
-    pos2, vec2, Align2, ComboBox, CornerRadius, CursorIcon, DragValue, Id, Rect, ScrollArea, Sense,
-    Stroke, TextEdit, Ui, UiBuilder,
+    pos2, vec2, Align2, ComboBox, CornerRadius, CursorIcon, DragValue, Id, PopupCloseBehavior,
+    Rect, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder,
 };
 
-use crate::cfg::Kind;
+use crate::cfg::{flag_set, toggle_flag, Kind};
 
 use super::app::App;
 use super::game_view::{Act, PAD};
@@ -19,7 +19,7 @@ impl App {
             return;
         };
         let files = view.config.files.clone();
-        let open = view.config.open;
+        let open = view.config.open.clone();
         let root = view.profile().dir.join("BepInEx").join("config");
         if files.is_empty() {
             let center = pos2(rect.center().x, rect.top() + 90.0);
@@ -65,7 +65,8 @@ impl App {
                     let response = ui
                         .interact(row, Id::new(("config-file", index)), Sense::click())
                         .on_hover_cursor(CursorIcon::PointingHand);
-                    if open == Some(index) {
+                    let selected = open.as_ref() == Some(path);
+                    if selected {
                         ui.painter()
                             .rect_filled(row, CornerRadius::same(6), t.accent_soft);
                     } else if response.hovered() {
@@ -79,7 +80,7 @@ impl App {
                         .to_string_lossy()
                         .into_owned();
                     let name = fit(ui.painter(), &name, &regular(12.5), row.width() - 20.0);
-                    let color = if open == Some(index) { t.text } else { t.dim };
+                    let color = if selected { t.text } else { t.dim };
                     ui.painter().text(
                         pos2(row.left() + 10.0, row.center().y),
                         Align2::LEFT_CENTER,
@@ -88,12 +89,12 @@ impl App {
                         color,
                     );
                     if response.clicked() {
-                        clicked = Some(index);
+                        clicked = Some(path.clone());
                     }
                 }
             });
-        if let Some(index) = clicked {
-            self.open_config(index);
+        if let (Some(path), Some(view)) = (clicked, self.view.as_mut()) {
+            view.config.open(path);
         }
 
         let body = Rect::from_min_max(pos2(list.right(), rect.top()), rect.max);
@@ -114,7 +115,7 @@ impl App {
         let mut changed = false;
         let mut child = ui.new_child(UiBuilder::new().max_rect(body));
         ScrollArea::vertical()
-            .id_salt(("config-body", open))
+            .id_salt(("config-body", &open))
             .auto_shrink([false, false])
             .show(&mut child, |ui| {
                 ui.add_space(10.0);
@@ -190,7 +191,8 @@ impl App {
                             let mut value: f64 = entry.value.parse().unwrap_or(0.0);
                             let before = value;
                             controls.scope_builder(UiBuilder::new().max_rect(control), |ui| {
-                                let mut drag = DragValue::new(&mut value);
+                                let mut drag =
+                                    DragValue::new(&mut value).clamp_existing_to_range(false);
                                 if let (Some(low), Some(high)) = (min, max) {
                                     drag = drag.range(*low..=*high);
                                 }
@@ -221,6 +223,27 @@ impl App {
                                                 .clicked()
                                             {
                                                 new_value = Some(option.clone());
+                                            }
+                                        }
+                                    });
+                            });
+                        }
+                        Kind::Flags(options) => {
+                            controls.scope_builder(UiBuilder::new().max_rect(control), |ui| {
+                                ComboBox::from_id_salt(("cfg-flags", index))
+                                    .width(control_width)
+                                    .selected_text(entry.value.clone())
+                                    .truncate()
+                                    .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                                    .show_ui(ui, |ui| {
+                                        for option in options {
+                                            let on = flag_set(&entry.value, option);
+                                            if ui.selectable_label(on, option).clicked() {
+                                                new_value = Some(toggle_flag(
+                                                    &entry.value,
+                                                    option,
+                                                    options,
+                                                ));
                                             }
                                         }
                                     });

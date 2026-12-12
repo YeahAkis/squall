@@ -1102,11 +1102,12 @@ impl App {
                 }
                 if tab == Tab::Config {
                     self.refresh_derived();
-                    let needs_open = self.view.as_ref().is_some_and(|view| {
-                        view.config.open.is_none() && !view.config.files.is_empty()
-                    });
-                    if needs_open {
-                        self.open_config(0);
+                    if let Some(view) = self.view.as_mut() {
+                        if view.config.open.is_none() {
+                            if let Some(first) = view.config.files.first().cloned() {
+                                view.config.open(first);
+                            }
+                        }
                     }
                 }
             }

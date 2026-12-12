@@ -11,7 +11,7 @@ use eframe::{App as EframeApp, Frame};
 use rfd::FileDialog;
 
 use crate::catalog::{Catalog, Query, Sort};
-use crate::cfg::{self, ConfigFile};
+use crate::cfg::Editor;
 use crate::deps::{updates, Update};
 use crate::ecosystem::Game;
 use crate::fsutil::{dir_size, write_atomic};
@@ -91,13 +91,6 @@ pub struct Browse {
     pub dirty: bool,
 }
 
-pub struct ConfigView {
-    pub files: Vec<PathBuf>,
-    pub open: Option<usize>,
-    pub file: Option<ConfigFile>,
-    pub filter: String,
-}
-
 pub struct GameView {
     pub game: Game,
     pub profiles: Vec<Profile>,
@@ -108,7 +101,7 @@ pub struct GameView {
     pub browse: Browse,
     pub selected: Option<PackageId>,
     pub chosen_version: Option<Version>,
-    pub config: ConfigView,
+    pub config: Editor,
     pub collapsed: bool,
     pub updates: Vec<Update>,
     pub categories: Vec<String>,
@@ -259,12 +252,7 @@ impl App {
             },
             selected: None,
             chosen_version: None,
-            config: ConfigView {
-                files: Vec::new(),
-                open: None,
-                file: None,
-                filter: String::new(),
-            },
+            config: Editor::default(),
             collapsed: false,
             updates: Vec::new(),
             categories: Vec::new(),
@@ -326,15 +314,7 @@ impl App {
         view.browse.dirty = true;
         view.browse.query.nsfw = self.settings.show_nsfw;
         view.browse.query.deprecated = self.settings.show_deprecated;
-        view.config.files = cfg::list_configs(&view.profiles[view.current].dir);
-        if view
-            .config
-            .open
-            .is_some_and(|index| index >= view.config.files.len())
-        {
-            view.config.open = None;
-            view.config.file = None;
-        }
+        view.config.refresh(&view.profiles[view.current].dir);
     }
 
     pub fn select_profile(&mut self, index: usize) {
@@ -346,8 +326,7 @@ impl App {
         }
         view.current = index;
         view.selected = None;
-        view.config.open = None;
-        view.config.file = None;
+        view.config.close();
         let slug = view.game.slug.clone();
         let name = view.profiles[index].name.clone();
         self.settings.last_profile.insert(slug, name);
@@ -355,28 +334,11 @@ impl App {
         self.refresh_derived();
     }
 
-    pub fn open_config(&mut self, index: usize) {
-        let Some(view) = self.view.as_mut() else {
-            return;
-        };
-        let Some(path) = view.config.files.get(index) else {
-            return;
-        };
-        view.config.open = Some(index);
-        view.config.file = cfg::read(path);
-    }
-
     pub fn save_config(&mut self) {
         let Some(view) = self.view.as_ref() else {
             return;
         };
-        let (Some(index), Some(file)) = (view.config.open, view.config.file.as_ref()) else {
-            return;
-        };
-        let Some(path) = view.config.files.get(index) else {
-            return;
-        };
-        if let Err(error) = write_atomic(path, file.text().as_bytes()) {
+        if let Err(error) = view.config.save() {
             let message = format!("Could not save the config: {error:#}");
             self.toast(message, true);
         }

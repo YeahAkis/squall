@@ -2,7 +2,9 @@ use std::fs;
 use std::mem;
 use std::path::{Path, PathBuf};
 
-use crate::fsutil::walk_files;
+use anyhow::Result;
+
+use crate::fsutil::{walk_files, write_atomic};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
@@ -13,6 +15,7 @@ pub enum Kind {
         max: Option<f64>,
     },
     Choice(Vec<String>),
+    Flags(Vec<String>),
     Text,
 }
 
@@ -41,6 +44,7 @@ struct Pending {
     choices: Vec<String>,
     min: Option<f64>,
     max: Option<f64>,
+    multiple: bool,
 }
 
 impl ConfigFile {
@@ -109,6 +113,8 @@ fn read_hint(comment: &str, pending: &mut Pending) {
             .split(',')
             .map(|part| part.trim().to_string())
             .collect();
+    } else if comment.starts_with("Multiple values can be set") {
+        pending.multiple = true;
     } else if let Some(rest) = comment.strip_prefix("Acceptable value range:") {
         let numbers: Vec<f64> = rest
             .split_whitespace()
@@ -123,23 +129,29 @@ fn read_hint(comment: &str, pending: &mut Pending) {
 
 fn finish_entry(section: &str, key: &str, value: &str, pending: Pending, line: usize) -> Entry {
     let type_name = pending.type_name.to_lowercase();
+    let number = value.parse::<f64>().is_ok();
     let kind = if type_name == "boolean" {
         Kind::Bool
+    } else if !pending.choices.is_empty() && pending.multiple {
+        Kind::Flags(pending.choices)
     } else if !pending.choices.is_empty() {
         Kind::Choice(pending.choices)
-    } else if matches!(
-        type_name.as_str(),
-        "single" | "double" | "decimal" | "float"
-    ) {
+    } else if number
+        && matches!(
+            type_name.as_str(),
+            "single" | "double" | "decimal" | "float"
+        )
+    {
         Kind::Number {
             float: true,
             min: pending.min,
             max: pending.max,
         }
-    } else if type_name.starts_with("int")
-        || type_name.starts_with("uint")
-        || type_name == "byte"
-        || type_name == "sbyte"
+    } else if number
+        && (type_name.starts_with("int")
+            || type_name.starts_with("uint")
+            || type_name == "byte"
+            || type_name == "sbyte")
     {
         Kind::Number {
             float: false,
@@ -160,6 +172,32 @@ fn finish_entry(section: &str, key: &str, value: &str, pending: Pending, line: u
     }
 }
 
+pub fn flag_set(value: &str, option: &str) -> bool {
+    value.split(',').any(|part| part.trim() == option)
+}
+
+pub fn toggle_flag(value: &str, option: &str, options: &[String]) -> String {
+    let exclusive = |name: &str| name == "None" || name == "All";
+    let chosen: Vec<&str> = options
+        .iter()
+        .map(String::as_str)
+        .filter(|&name| {
+            if name == option {
+                !flag_set(value, name)
+            } else {
+                !exclusive(option) && !exclusive(name) && flag_set(value, name)
+            }
+        })
+        .collect();
+    if !chosen.is_empty() {
+        chosen.join(", ")
+    } else if options.iter().any(|name| name == "None") {
+        "None".to_string()
+    } else {
+        "0".to_string()
+    }
+}
+
 pub fn list_configs(profile_dir: &Path) -> Vec<PathBuf> {
     let root = profile_dir.join("BepInEx").join("config");
     walk_files(&root)
@@ -173,4 +211,39 @@ pub fn list_configs(profile_dir: &Path) -> Vec<PathBuf> {
 
 pub fn read(path: &Path) -> Option<ConfigFile> {
     Some(ConfigFile::parse(&fs::read_to_string(path).ok()?))
+}
+
+#[derive(Debug, Default)]
+pub struct Editor {
+    pub files: Vec<PathBuf>,
+    pub open: Option<PathBuf>,
+    pub file: Option<ConfigFile>,
+    pub filter: String,
+}
+
+impl Editor {
+    pub fn refresh(&mut self, profile_dir: &Path) {
+        self.files = list_configs(profile_dir);
+        match self.open.clone() {
+            Some(path) if self.files.contains(&path) => self.open(path),
+            _ => self.close(),
+        }
+    }
+
+    pub fn open(&mut self, path: PathBuf) {
+        self.file = read(&path);
+        self.open = Some(path);
+    }
+
+    pub fn close(&mut self) {
+        self.open = None;
+        self.file = None;
+    }
+
+    pub fn save(&self) -> Result<()> {
+        match (&self.open, &self.file) {
+            (Some(path), Some(file)) => write_atomic(path, file.text().as_bytes()),
+            _ => Ok(()),
+        }
+    }
 }
