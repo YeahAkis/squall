@@ -20,8 +20,8 @@ const PRELOADERS: [&str; 3] = [
 const NATIVE_SCRIPTS: [&str; 2] = ["start_game_bepinex.sh", "run_bepinex.sh"];
 const DOORSTOP_FILES: [&str; 3] = ["winhttp.dll", "doorstop_config.ini", ".doorstop_version"];
 const WRAPPER_SCRIPT: &str = r#"#!/bin/sh
-args="$(dirname "$0")/wrapper_args.txt"
-if [ ! -f "$args" ]; then
+args="$(dirname "$0")/wrapper_args_$SteamAppId.txt"
+if [ -z "$SteamAppId" ] || [ ! -f "$args" ]; then
   exec "$@"
 fi
 script=""
@@ -144,6 +144,9 @@ pub fn prepare(profile: &Profile, game: &SteamGame, modded: bool) -> Result<()> 
         }
     }
     if modded && game.proton {
+        if profile.dir.join("winhttp.dll").is_file() {
+            let _ = fs::remove_file(game.dir.join(".doorstop_version"));
+        }
         for name in DOORSTOP_FILES {
             let source = profile.dir.join(name);
             if source.is_file() {
@@ -159,8 +162,20 @@ pub fn wrapper_path(paths: &Paths) -> PathBuf {
     paths.data.join("squall-wrapper.sh")
 }
 
-fn args_path(paths: &Paths) -> PathBuf {
+fn args_path(paths: &Paths, app_id: u32) -> PathBuf {
+    paths.data.join(format!("wrapper_args_{app_id}.txt"))
+}
+
+fn shared_args_path(paths: &Paths) -> PathBuf {
     paths.data.join("wrapper_args.txt")
+}
+
+pub fn refresh_wrapper(paths: &Paths) -> Result<()> {
+    let _ = fs::remove_file(shared_args_path(paths));
+    if wrapper_path(paths).is_file() {
+        install_wrapper(paths)?;
+    }
+    Ok(())
 }
 
 pub fn wrapper_line(paths: &Paths) -> String {
@@ -179,8 +194,9 @@ fn make_executable(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn write_native_args(paths: &Paths, profile: &Profile, modded: bool) -> Result<()> {
-    let args = args_path(paths);
+fn write_native_args(paths: &Paths, profile: &Profile, app_id: u32, modded: bool) -> Result<()> {
+    refresh_wrapper(paths)?;
+    let args = args_path(paths, app_id);
     if !modded {
         let _ = fs::remove_file(&args);
         return Ok(());
@@ -211,9 +227,10 @@ pub fn build_launch(
     let mut command = steam.command();
     command.arg("-applaunch").arg(app_id.to_string());
     if game.proton {
-        command.args(doorstop_args(&profile.dir, true, modded)?);
+        let loader_dir = if modded { &profile.dir } else { &game.dir };
+        command.args(doorstop_args(loader_dir, true, modded)?);
     } else {
-        write_native_args(paths, profile, modded)?;
+        write_native_args(paths, profile, app_id, modded)?;
     }
     Ok(command)
 }

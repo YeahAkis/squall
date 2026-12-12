@@ -49,6 +49,12 @@ Windows games running through Proton work out of the box: squall copies the BepI
 
 Games that run natively on Linux need one Steam launch option, set once per game: open **Settings**, press **Copy**, and paste the line into the game's Properties, Launch Options.
 
+Flatpak Steam is sandboxed and may not be able to read squall's folder. If modded launches do nothing, give it access:
+
+```
+flatpak override --user --filesystem=xdg-data/squall com.valvesoftware.Steam
+```
+
 ## Where things live
 
 - Profiles and settings: `~/.local/share/squall`

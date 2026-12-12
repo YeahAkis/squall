@@ -18,6 +18,7 @@ use crate::fsutil::{dir_size, write_atomic};
 use crate::ident::{PackageId, Version};
 use crate::interchange::{self, Pack, R2Profile};
 use crate::jobs::{Event, Job, Jobs};
+use crate::launch;
 use crate::net::Http;
 use crate::palette::Palette;
 use crate::paths::Paths;
@@ -165,6 +166,7 @@ impl App {
         let images = Images::new(paths.clone(), http, ctx.clone());
         let settings = Settings::load(&paths);
         let palettes = load_palettes(&paths);
+        let _ = launch::refresh_wrapper(&paths);
         App {
             steam: Steam::locate(&env.home),
             ctx,

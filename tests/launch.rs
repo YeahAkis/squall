@@ -1,6 +1,7 @@
-use squall::launch::{doorstop_args, set_dll_override};
+use squall::launch::{build_launch, doorstop_args, set_dll_override};
 use squall::paths::Paths;
 use squall::profile::{self, Profile};
+use squall::steam::{Steam, SteamGame};
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;
@@ -74,6 +75,48 @@ fn doorstop_versions() {
     );
     assert_eq!(
         doorstop_args(&old.dir, false, false).unwrap(),
+        ["--doorstop-enable", "false"]
+    );
+}
+
+fn proton_args(root: &Path, profile: &Profile, modded: bool) -> Vec<String> {
+    let steam = Steam {
+        root: root.to_path_buf(),
+        flatpak: false,
+    };
+    let game = SteamGame {
+        dir: root.join("game"),
+        compat: root.join("compat"),
+        proton: true,
+    };
+    let command = build_launch(&steam, &Paths::under(root), profile, 10, &game, modded).unwrap();
+    command
+        .get_args()
+        .skip(2)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn vanilla_matches_the_loader_in_the_game_folder() {
+    let root = tempdir().unwrap();
+    let game = root.path().join("game");
+    fs::create_dir_all(&game).unwrap();
+    fs::create_dir_all(root.path().join("compat/pfx")).unwrap();
+    fs::write(root.path().join("compat/pfx/user.reg"), "WINE\n").unwrap();
+    let empty = profile::create(&Paths::under(root.path()), "game", "Empty").unwrap();
+
+    let new = profile_with_bepinex(&root.path().join("new"), Some("4.3.0\n"));
+    proton_args(root.path(), &new, true);
+    assert_eq!(
+        proton_args(root.path(), &empty, false),
+        ["--doorstop-enabled", "false"]
+    );
+
+    let old = profile_with_bepinex(&root.path().join("old"), None);
+    proton_args(root.path(), &old, true);
+    assert_eq!(
+        proton_args(root.path(), &empty, false),
         ["--doorstop-enable", "false"]
     );
 }
