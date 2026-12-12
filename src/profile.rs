@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
@@ -107,12 +108,17 @@ pub fn read_mods(dir: &Path) -> Result<Vec<InstalledMod>> {
     match fs::read_to_string(dir.join(MODS_FILE)) {
         Ok(text) if text.trim().is_empty() => Ok(Vec::new()),
         Ok(text) => parse_mods(&text),
-        Err(_) => Ok(Vec::new()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(error).context("mods.yml is not readable"),
     }
 }
 
 pub fn profiles_dir(paths: &Paths, slug: &str) -> PathBuf {
     paths.data.join(slug).join("profiles")
+}
+
+pub fn belongs_to(paths: &Paths, slug: &str, dir: &Path) -> bool {
+    dir.parent() == Some(profiles_dir(paths, slug).as_path())
 }
 
 pub fn load(dir: &Path) -> Result<Profile> {
@@ -142,6 +148,18 @@ pub fn list(paths: &Paths, slug: &str) -> Result<Vec<Profile>> {
     }
     profiles.sort_by_key(|profile| profile.name.to_lowercase());
     Ok(profiles)
+}
+
+pub fn unreadable(paths: &Paths, slug: &str) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(profiles_dir(paths, slug)) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false))
+        .filter(|entry| load(&entry.path()).is_err())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect()
 }
 
 pub fn sanitize_name(name: &str) -> String {

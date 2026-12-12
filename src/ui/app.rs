@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::mem::{self, Discriminant};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread;
@@ -137,6 +137,7 @@ pub struct App {
     pub view: Option<GameView>,
     pub progress: Option<(String, usize, usize)>,
     pub busy: usize,
+    pub working: Vec<PathBuf>,
     pub pending_install: HashSet<PackageId>,
     pub toasts: Vec<Toast>,
     pub dialog: Option<Dialog>,
@@ -188,6 +189,7 @@ impl App {
             view: None,
             progress: None,
             busy: 1,
+            working: Vec::new(),
             pending_install: HashSet::new(),
             toasts: Vec::new(),
             dialog: None,
@@ -202,7 +204,20 @@ impl App {
 
     pub fn submit(&mut self, job: Job) {
         self.busy += 1;
+        self.working.extend(job.profile().map(Path::to_path_buf));
         self.jobs.submit(job);
+    }
+
+    pub fn refuse_while_working(&mut self, index: usize) -> bool {
+        let busy = self
+            .view
+            .as_ref()
+            .and_then(|view| view.profiles.get(index))
+            .is_some_and(|profile| self.working.contains(&profile.dir));
+        if busy {
+            self.toast("Wait for this profile to finish its current task.", true);
+        }
+        busy
     }
 
     pub fn toast(&mut self, text: impl Into<String>, error: bool) {
@@ -221,6 +236,11 @@ impl App {
 
     pub fn open_game(&mut self, game: Game) {
         let mut profiles = profile::list(&self.paths, &game.slug).unwrap_or_default();
+        for name in profile::unreadable(&self.paths, &game.slug) {
+            let message =
+                format!("The profile \"{name}\" is hidden because its mods.yml can't be read.");
+            self.toast(message, true);
+        }
         if profiles.is_empty() {
             if let Ok(created) = profile::create(&self.paths, &game.slug, "Default") {
                 profiles.push(created);
@@ -422,7 +442,12 @@ impl App {
                     }
                     self.toast(message, true);
                 }
-                Event::Idle => {
+                Event::Idle(profile) => {
+                    if let Some(done) = profile
+                        .and_then(|dir| self.working.iter().position(|working| *working == dir))
+                    {
+                        self.working.swap_remove(done);
+                    }
                     self.busy = self.busy.saturating_sub(1);
                     if self.busy == 0 {
                         self.progress = None;
@@ -435,7 +460,12 @@ impl App {
     fn profile_changed(&mut self, changed: Profile) {
         let size = dir_size(&changed.dir);
         let mut select_new = false;
-        if let Some(view) = self.view.as_mut() {
+        let paths = &self.paths;
+        let view = self
+            .view
+            .as_mut()
+            .filter(|view| profile::belongs_to(paths, &view.game.slug, &changed.dir));
+        if let Some(view) = view {
             view.sizes.insert(changed.dir.clone(), size);
             match view
                 .profiles

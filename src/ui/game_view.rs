@@ -1060,6 +1060,9 @@ impl App {
             Act::Select(index) => self.select_profile(index),
             Act::NewProfile => self.dialog = Some(Dialog::NewProfile(String::new())),
             Act::Rename(index) => {
+                if self.refuse_while_working(index) {
+                    return;
+                }
                 self.select_profile(index);
                 let name = self
                     .view
@@ -1069,6 +1072,9 @@ impl App {
                 self.dialog = Some(Dialog::RenameProfile(name));
             }
             Act::Delete(index) => {
+                if self.refuse_while_working(index) {
+                    return;
+                }
                 self.select_profile(index);
                 self.dialog = Some(Dialog::DeleteProfile);
             }

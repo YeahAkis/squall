@@ -1,4 +1,5 @@
 use std::mem;
+use std::path::PathBuf;
 
 use eframe::egui::{
     pos2, vec2, Align2, Color32, Context, CornerRadius, CursorIcon, Frame, Id, Key, Label, Margin,
@@ -358,29 +359,36 @@ impl App {
                         files: tempfile::TempDir::new().expect("a temporary folder"),
                     },
                 );
-                let name = preview.name.trim().to_string();
-                self.submit(Job::Import { game, pack, name });
+                if let Some(profile) = self.create_profile(preview.name.trim()) {
+                    self.submit(Job::Import {
+                        profile,
+                        game,
+                        pack,
+                    });
+                }
                 return (true, false);
             }
         }
         (false, cancel)
     }
 
-    fn create_profile(&mut self, name: &str) {
-        let Some(view) = self.view.as_ref() else {
-            return;
-        };
+    fn create_profile(&mut self, name: &str) -> Option<PathBuf> {
+        let view = self.view.as_ref()?;
         let slug = view.game.slug.clone();
         match profile::create(&self.paths, &slug, name) {
             Ok(created) => {
-                if let Some(view) = self.view.as_mut() {
-                    view.sizes.insert(created.dir.clone(), 0);
-                    view.profiles.push(created);
-                    let index = view.profiles.len() - 1;
-                    self.select_profile(index);
-                }
+                let dir = created.dir.clone();
+                let view = self.view.as_mut()?;
+                view.sizes.insert(dir.clone(), 0);
+                view.profiles.push(created);
+                let index = view.profiles.len() - 1;
+                self.select_profile(index);
+                Some(dir)
             }
-            Err(error) => self.toast(format!("Could not create the profile: {error:#}"), true),
+            Err(error) => {
+                self.toast(format!("Could not create the profile: {error:#}"), true);
+                None
+            }
         }
     }
 

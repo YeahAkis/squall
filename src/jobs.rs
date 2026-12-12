@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -45,9 +45,9 @@ pub enum Job {
         enabled: bool,
     },
     Import {
+        profile: PathBuf,
         game: Game,
         pack: Pack,
-        name: String,
     },
     ReadCode(String),
     ReadFile(PathBuf),
@@ -85,7 +85,21 @@ pub enum Event {
     ShareTooLarge,
     Launched,
     Failed(String),
-    Idle,
+    Idle(Option<PathBuf>),
+}
+
+impl Job {
+    pub fn profile(&self) -> Option<&Path> {
+        match self {
+            Job::Install { profile, .. }
+            | Job::Remove { profile, .. }
+            | Job::SetEnabled { profile, .. }
+            | Job::Import { profile, .. }
+            | Job::Share { profile, .. }
+            | Job::Launch { profile, .. } => Some(profile),
+            _ => None,
+        }
+    }
 }
 
 struct Shared {
@@ -167,10 +181,11 @@ fn spawn_worker(shared: Arc<Shared>) -> Sender<Job> {
     let (sender, receiver) = channel::<Job>();
     thread::spawn(move || {
         for job in receiver {
+            let profile = job.profile().map(Path::to_path_buf);
             if let Err(error) = run(&shared, job) {
                 shared.emit(Event::Failed(format!("{error:#}")));
             }
-            shared.emit(Event::Idle);
+            shared.emit(Event::Idle(profile));
         }
     });
     sender
@@ -212,8 +227,12 @@ fn run(shared: &Shared, job: Job) -> Result<()> {
             install::set_enabled(&mut profile, &id, enabled, &game.rules)?;
             shared.emit(Event::ProfileChanged(profile));
         }
-        Job::Import { game, pack, name } => {
-            let mut profile = profile::create(&shared.paths, &game.slug, &name)?;
+        Job::Import {
+            profile,
+            game,
+            pack,
+        } => {
+            let mut profile = profile::load(&profile)?;
             let wanted: Vec<VersionId> = pack.manifest.mods.iter().map(|m| m.id.clone()).collect();
             let result = install_into(shared, &mut profile, &game, wanted);
             if let Ok(missing) = &result {
