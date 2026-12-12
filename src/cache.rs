@@ -1,12 +1,12 @@
 use std::fs::{self, File};
-use std::io::{self, Cursor, Read, Seek};
+use std::io::{self, Read, Seek};
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
 use zip::ZipArchive;
 
 use crate::catalog::{download_url, Catalog};
-use crate::fsutil::{partial_path, remove_any, safe_relative, write_atomic};
+use crate::fsutil::{partial_path, remove_any, safe_relative};
 use crate::ident::VersionId;
 use crate::net::Http;
 use crate::paths::Paths;
@@ -39,16 +39,25 @@ pub fn fetch(http: &dyn Http, paths: &Paths, catalog: &Catalog, id: &VersionId) 
             id.package.name().to_string(),
         ),
     };
-    let bytes = http
-        .get(&download_url(id, &owner, &name))
-        .with_context(|| format!("downloading {id}"))?;
+    let zip = zip_path(&dir);
+    let partial_zip = partial_path(&zip);
     let partial = partial_path(&dir);
-    remove_any(&partial)?;
-    if let Err(error) = extract(Cursor::new(&bytes[..]), &partial) {
-        let _ = remove_any(&partial);
-        return Err(error.context(format!("unpacking {id}")));
+    if let Some(parent) = dir.parent() {
+        fs::create_dir_all(parent)?;
     }
-    write_atomic(&zip_path(&dir), &bytes)?;
+    remove_any(&partial)?;
+    let unpacked = http
+        .download(&download_url(id, &owner, &name), &partial_zip)
+        .with_context(|| format!("downloading {id}"))
+        .and_then(|()| {
+            extract(File::open(&partial_zip)?, &partial).with_context(|| format!("unpacking {id}"))
+        });
+    if let Err(error) = unpacked {
+        let _ = remove_any(&partial);
+        let _ = remove_any(&partial_zip);
+        return Err(error);
+    }
+    fs::rename(&partial_zip, &zip).with_context(|| format!("finishing {id}"))?;
     fs::rename(&partial, &dir).with_context(|| format!("finishing {id}"))?;
     Ok(dir)
 }

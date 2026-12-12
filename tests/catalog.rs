@@ -92,3 +92,15 @@ fn failed_sync_keeps_cache() {
         .unwrap()
         .is_none());
 }
+
+#[test]
+fn corrupt_cache_is_fetched_again() {
+    let root = tempdir().unwrap();
+    let paths = Paths::under(root.path());
+    let http = FakeHttp::new();
+    serve(&http, "lc", &two_chunks());
+    Catalog::sync(&http, &paths, &game("lc")).unwrap();
+    std::fs::write(paths.cache.join("catalog/lc.bin"), "garbage").unwrap();
+    assert!(Catalog::sync(&http, &paths, &game("lc")).unwrap().is_some());
+    assert_eq!(Catalog::open(&paths, "lc").unwrap().len(), 2);
+}

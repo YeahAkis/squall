@@ -160,7 +160,7 @@ impl Catalog {
         let chunks: Vec<String> = serde_json::from_slice(&index)
             .map_err(|error| anyhow!("the package index is not a list of chunks: {error}"))?;
         if let Some(existing) = read_chunks(paths, &game.slug) {
-            if existing == chunks {
+            if existing == chunks && Catalog::open(paths, &game.slug).is_some() {
                 return Ok(None);
             }
         }

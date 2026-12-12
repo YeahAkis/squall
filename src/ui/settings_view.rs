@@ -234,6 +234,7 @@ impl App {
         {
             let _ = fs::remove_dir_all(self.paths.cache.join("packages"));
             let _ = fs::remove_dir_all(self.paths.cache.join("images"));
+            let _ = fs::remove_dir_all(self.paths.cache.join("catalog"));
             self.toast("Cleared the download cache.", false);
         }
         y += 78.0;
