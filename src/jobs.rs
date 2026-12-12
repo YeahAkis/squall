@@ -10,7 +10,7 @@ use directories::BaseDirs;
 
 use crate::cache;
 use crate::catalog::Catalog;
-use crate::deps::resolve;
+use crate::deps::{required, resolve};
 use crate::ecosystem::{self, Game};
 use crate::ident::{PackageId, VersionId};
 use crate::install::{self, Layout};
@@ -390,6 +390,23 @@ fn install_into(
             loader_root: loaders.get(&id.package).map(String::as_str),
         };
         install::install(profile, id, folder, &layout)?;
+    }
+    let roots: Vec<PackageId> = wanted
+        .iter()
+        .map(|id| id.package.clone())
+        .filter(|package| {
+            profile
+                .has(package)
+                .is_some_and(|installed| installed.enabled)
+        })
+        .collect();
+    for package in required(&catalog, &roots, &profile.ids()) {
+        if profile
+            .has(&package)
+            .is_some_and(|installed| !installed.enabled)
+        {
+            install::set_enabled(profile, &package, true, &game.rules)?;
+        }
     }
     Ok(resolution.missing)
 }

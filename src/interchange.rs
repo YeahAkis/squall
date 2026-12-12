@@ -134,7 +134,17 @@ fn allowed_pack_file(relative: &Path) -> bool {
         .file_name()
         .map(|name| name.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    name != MANIFEST_NAME && name != "mods.yml" && allowed_extension(relative)
+    let mut parts = relative.components();
+    let top = parts
+        .next()
+        .map(|part| part.as_os_str().to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let at_root = parts.next().is_none();
+    name != MANIFEST_NAME
+        && name != "mods.yml"
+        && top != "_state"
+        && !(at_root && name == "doorstop_config.ini")
+        && allowed_extension(relative)
 }
 
 fn read_pack(source: impl Read + Seek) -> Result<Pack> {
@@ -237,9 +247,8 @@ fn exportable_files(dir: &Path) -> Vec<(String, PathBuf)> {
             .unwrap_or_default();
         let top = parts.first().map(String::as_str).unwrap_or("");
         let second = parts.get(1).map(String::as_str).unwrap_or("");
-        let skipped = matches!(top, "_state" | "dotnet")
+        let skipped = top == "dotnet"
             || (top == "BepInEx" && matches!(second, "core" | "cache"))
-            || (parts.len() == 1 && (name == "mods.yml" || name == "doorstop_config.ini"))
             || name == "manifest.json"
             || !allowed_pack_file(relative);
         if skipped {

@@ -162,3 +162,26 @@ fn decode_codes() {
     assert!(read_code(&http, "../../etc").is_err());
     assert!(read_code(&http, "").is_err());
 }
+
+#[test]
+fn imports_cannot_write_app_files() {
+    let root = tempdir().unwrap();
+    let path = write_pack(
+        root.path(),
+        &[
+            ("_state/A-Mod.yml", b"- x"),
+            ("./_State/B-Mod.yml", b"- x"),
+            ("doorstop_config.ini", b"[x]"),
+            ("Doorstop_Config.ini", b"[x]"),
+            ("config/kept.ini", b"[x]"),
+        ],
+    );
+    let pack = read_file(&path).unwrap();
+    let profile = profile::create(&Paths::under(root.path()), "lc", "P").unwrap();
+    apply_files(&pack, &profile).unwrap();
+    assert!(!profile.dir.join("_state").exists());
+    assert!(!profile.dir.join("_State").exists());
+    assert!(!profile.dir.join("doorstop_config.ini").exists());
+    assert!(!profile.dir.join("Doorstop_Config.ini").exists());
+    assert!(profile.dir.join("BepInEx/config/kept.ini").is_file());
+}

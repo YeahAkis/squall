@@ -147,6 +147,25 @@ fn note_missing(resolution: &mut Resolution, id: VersionId) {
     }
 }
 
+pub fn required(catalog: &Catalog, roots: &[PackageId], installed: &[VersionId]) -> Vec<PackageId> {
+    let mut found = Vec::new();
+    let mut seen: HashSet<&PackageId> = roots.iter().collect();
+    let mut queue: Vec<&PackageId> = roots.iter().collect();
+    while let Some(package) = queue.pop() {
+        let release = installed
+            .iter()
+            .find(|id| id.package == *package)
+            .and_then(|id| catalog.release(id));
+        for dependency in release.map_or(&[][..], |release| &release.dependencies) {
+            if seen.insert(&dependency.package) {
+                queue.push(&dependency.package);
+                found.push(dependency.package.clone());
+            }
+        }
+    }
+    found
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Update {
     pub installed: VersionId,
