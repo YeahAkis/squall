@@ -6,14 +6,14 @@ use eframe::egui::{
 use crate::cfg::{flag_set, toggle_flag, Kind};
 
 use super::app::App;
-use super::game_view::{Act, PAD};
+use super::game_view::PAD;
 use super::kit::{fit, switch_at};
 use super::theme::{regular, semibold};
 
 const LIST_WIDTH: f32 = 230.0;
 
 impl App {
-    pub fn draw_config(&mut self, ui: &mut Ui, rect: Rect, _acts: &mut Vec<Act>) {
+    pub fn draw_config(&mut self, ui: &mut Ui, rect: Rect) {
         let t = self.theme;
         let Some(view) = self.view.as_ref() else {
             return;

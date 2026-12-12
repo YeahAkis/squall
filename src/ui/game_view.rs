@@ -60,7 +60,7 @@ impl App {
         };
         let game = view.game.clone();
         let profile = view.profile().clone();
-        let size = view.sizes.get(&profile.dir).copied().unwrap_or(0);
+        let size = view.sizes.get(&profile.dir).copied();
         let tab = view.tab;
         let selected = view.selected.clone();
         let collapsed = view.collapsed;
@@ -99,14 +99,9 @@ impl App {
         };
 
         let measured = match tab {
-            Tab::Mods => Some(self.draw_mods(
-                ui,
-                list_rect,
-                &profile,
-                catalog.clone(),
-                selected.as_ref(),
-                &mut acts,
-            )),
+            Tab::Mods => {
+                Some(self.draw_mods(ui, list_rect, &profile, selected.as_ref(), &mut acts))
+            }
             Tab::Browse => Some(self.draw_browse(
                 ui,
                 list_rect,
@@ -116,7 +111,7 @@ impl App {
                 &mut acts,
             )),
             Tab::Config => {
-                self.draw_config(ui, content, &mut acts);
+                self.draw_config(ui, content);
                 None
             }
         };
@@ -150,7 +145,7 @@ impl App {
         rect: Rect,
         game: &Game,
         profile: &Profile,
-        size: u64,
+        size: Option<u64>,
         acts: &mut Vec<Act>,
     ) {
         let t = self.theme;
@@ -231,13 +226,15 @@ impl App {
             Color32::WHITE,
         );
         let mods = profile.mods.len();
-        let subtitle = format!(
-            "{} · {} {} · {}",
+        let mut subtitle = format!(
+            "{} · {} {}",
             profile.name,
             mods,
-            if mods == 1 { "mod" } else { "mods" },
-            format_size(size)
+            if mods == 1 { "mod" } else { "mods" }
         );
+        if let Some(size) = size {
+            subtitle = format!("{subtitle} · {}", format_size(size));
+        }
         let (subtitle_pos, subtitle_color) = if progress > 0.5 {
             (
                 pos2(rect.left() + title_x, center_y + title_size * 0.5 + 12.0),
@@ -516,7 +513,6 @@ impl App {
         ui: &mut Ui,
         rect: Rect,
         profile: &Profile,
-        catalog: Option<Arc<Catalog>>,
         selected: Option<&PackageId>,
         acts: &mut Vec<Act>,
     ) -> (f32, f32) {
@@ -581,7 +577,6 @@ impl App {
                             is_loader,
                             has_update,
                             is_selected,
-                            &catalog,
                             acts,
                         );
                     }
@@ -599,7 +594,6 @@ impl App {
         is_loader: bool,
         has_update: bool,
         is_selected: bool,
-        _catalog: &Option<Arc<Catalog>>,
         acts: &mut Vec<Act>,
     ) {
         let t = self.theme;

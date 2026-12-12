@@ -5,13 +5,14 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use directories::BaseDirs;
 
 use crate::cache;
 use crate::catalog::Catalog;
 use crate::deps::{required, resolve};
 use crate::ecosystem::{self, Game};
+use crate::fsutil::dir_size;
 use crate::ident::{PackageId, VersionId};
 use crate::install::{self, Layout};
 use crate::interchange::{self, Pack, R2Profile, ShareError};
@@ -61,6 +62,12 @@ pub enum Job {
         game: Game,
         modded: bool,
     },
+    Export {
+        profile: PathBuf,
+        slug: String,
+        dest: PathBuf,
+    },
+    Measure(Vec<PathBuf>),
 }
 
 pub enum Event {
@@ -84,6 +91,8 @@ pub enum Event {
     Shared(String),
     ShareTooLarge,
     Launched,
+    Exported(PathBuf),
+    Sizes(Vec<(PathBuf, u64)>),
     Failed(String),
     Idle(Option<PathBuf>),
 }
@@ -96,6 +105,7 @@ impl Job {
             | Job::SetEnabled { profile, .. }
             | Job::Import { profile, .. }
             | Job::Share { profile, .. }
+            | Job::Export { profile, .. }
             | Job::Launch { profile, .. } => Some(profile),
             _ => None,
         }
@@ -137,6 +147,7 @@ impl Shared {
 pub struct Jobs {
     light: Sender<Job>,
     heavy: Sender<Job>,
+    files: Sender<Job>,
     events: Mutex<Receiver<Event>>,
 }
 
@@ -152,10 +163,12 @@ impl Jobs {
             repaint,
         });
         let light = spawn_worker(shared.clone());
-        let heavy = spawn_worker(shared);
+        let heavy = spawn_worker(shared.clone());
+        let files = spawn_worker(shared);
         Jobs {
             light,
             heavy,
+            files,
             events: Mutex::new(event_receiver),
         }
     }
@@ -166,6 +179,7 @@ impl Jobs {
             | Job::Remove { .. }
             | Job::SetEnabled { .. }
             | Job::Import { .. } => &self.heavy,
+            Job::Share { .. } | Job::Export { .. } | Job::Measure(_) => &self.files,
             _ => &self.light,
         };
         let _ = sender.send(job);
@@ -268,6 +282,25 @@ fn run(shared: &Shared, job: Job) -> Result<()> {
                 Err(ShareError::TooLarge) => shared.emit(Event::ShareTooLarge),
                 Err(ShareError::Other(error)) => return Err(error),
             }
+        }
+        Job::Export {
+            profile,
+            slug,
+            dest,
+        } => {
+            let profile = profile::load(&profile)?;
+            interchange::write_file(&profile, &slug, &dest).context("Could not save the file")?;
+            shared.emit(Event::Exported(dest));
+        }
+        Job::Measure(dirs) => {
+            let sizes = dirs
+                .into_iter()
+                .map(|dir| {
+                    let size = dir_size(&dir);
+                    (dir, size)
+                })
+                .collect();
+            shared.emit(Event::Sizes(sizes));
         }
         Job::Launch {
             profile,

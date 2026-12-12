@@ -14,9 +14,9 @@ use crate::catalog::{Catalog, Query, Sort};
 use crate::cfg::Editor;
 use crate::deps::{updates, Update};
 use crate::ecosystem::Game;
-use crate::fsutil::{dir_size, write_atomic};
+use crate::fsutil::write_atomic;
 use crate::ident::{PackageId, Version};
-use crate::interchange::{self, Pack, R2Profile};
+use crate::interchange::{Pack, R2Profile};
 use crate::jobs::{Event, Job, Jobs};
 use crate::launch;
 use crate::net::Http;
@@ -58,7 +58,7 @@ pub struct ImportDialog {
 }
 
 pub struct Preview {
-    pub pack: Pack,
+    pub pack: Option<Pack>,
     pub name: String,
 }
 
@@ -252,10 +252,9 @@ impl App {
         let current = wanted
             .and_then(|name| profiles.iter().position(|profile| profile.name == name))
             .unwrap_or(0);
-        let mut sizes = HashMap::new();
-        for profile in &profiles {
-            sizes.insert(profile.dir.clone(), dir_size(&profile.dir));
-        }
+        self.submit(Job::Measure(
+            profiles.iter().map(|profile| profile.dir.clone()).collect(),
+        ));
         let slug = game.slug.clone();
         self.syncing.insert(slug.clone());
         self.sync_errors.remove(&slug);
@@ -264,7 +263,7 @@ impl App {
             game,
             profiles,
             current,
-            sizes,
+            sizes: HashMap::new(),
             tab: Tab::Mods,
             filter: String::new(),
             browse: Browse {
@@ -429,11 +428,18 @@ impl App {
                 }
                 Event::Pack(pack) => {
                     let name = pack.manifest.name.clone();
+                    let pack = Some(pack);
                     self.dialog = Some(Dialog::Preview(Preview { pack, name }));
                 }
                 Event::Shared(code) => self.dialog = Some(Dialog::Share(ShareState::Code(code))),
                 Event::ShareTooLarge => self.dialog = Some(Dialog::Share(ShareState::TooLarge)),
                 Event::Launched => self.toast("Starting the game through Steam…", false),
+                Event::Exported(path) => self.toast(format!("Saved {}", path.display()), false),
+                Event::Sizes(sizes) => {
+                    if let Some(view) = self.view.as_mut() {
+                        view.sizes.extend(sizes);
+                    }
+                }
                 Event::Failed(message) => {
                     self.pending_install.clear();
                     if let Some(Dialog::Share(ShareState::Working)) = self.dialog {
@@ -460,7 +466,6 @@ impl App {
     }
 
     fn profile_changed(&mut self, changed: Profile) {
-        let size = dir_size(&changed.dir);
         let mut select_new = false;
         let paths = &self.paths;
         let view = self
@@ -468,7 +473,6 @@ impl App {
             .as_mut()
             .filter(|view| profile::belongs_to(paths, &view.game.slug, &changed.dir));
         if let Some(view) = view {
-            view.sizes.insert(changed.dir.clone(), size);
             match view
                 .profiles
                 .iter()
@@ -481,6 +485,7 @@ impl App {
                 }
             }
         }
+        self.submit(Job::Measure(vec![changed.dir.clone()]));
         self.pending_install
             .retain(|package| changed.has(package).is_none());
         if select_new {
@@ -503,14 +508,12 @@ impl App {
                     let Some(view) = self.view.as_ref() else {
                         continue;
                     };
-                    let slug = view.game.slug.clone();
-                    let profile = view.profile().clone();
-                    match interchange::write_file(&profile, &slug, &path) {
-                        Ok(()) => self.toast(format!("Saved {}", path.display()), false),
-                        Err(error) => {
-                            self.toast(format!("Could not save the file: {error:#}"), true)
-                        }
-                    }
+                    let job = Job::Export {
+                        profile: view.profile().dir.clone(),
+                        slug: view.game.slug.clone(),
+                        dest: path,
+                    };
+                    self.submit(job);
                 }
             }
         }

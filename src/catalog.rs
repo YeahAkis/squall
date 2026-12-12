@@ -104,6 +104,7 @@ pub struct Catalog {
     name_keys: Vec<String>,
     owner_keys: Vec<String>,
     description_keys: Vec<String>,
+    downloads: Vec<u64>,
     chunks: Vec<String>,
 }
 
@@ -136,7 +137,9 @@ impl Catalog {
             .iter()
             .map(|package| package.description.to_lowercase())
             .collect();
+        let downloads = packages.iter().map(Package::downloads).collect();
         Catalog {
+            downloads,
             packages,
             by_id,
             name_keys,
@@ -263,7 +266,7 @@ impl Catalog {
         hits.sort_by(|&(rank_a, a), &(rank_b, b)| {
             let (left, right) = (&packages[a], &packages[b]);
             let order = match query.sort {
-                Sort::Downloads => right.downloads().cmp(&left.downloads()),
+                Sort::Downloads => self.downloads[b].cmp(&self.downloads[a]),
                 Sort::Updated => right.updated.cmp(&left.updated),
                 Sort::Newest => right.created.cmp(&left.created),
                 Sort::Rating => right.rating.cmp(&left.rating),
@@ -271,7 +274,7 @@ impl Catalog {
             rank_a
                 .cmp(&rank_b)
                 .then(order)
-                .then_with(|| left.name.to_lowercase().cmp(&right.name.to_lowercase()))
+                .then_with(|| self.name_keys[a].cmp(&self.name_keys[b]))
         });
         hits.into_iter().map(|(_, index)| index).collect()
     }

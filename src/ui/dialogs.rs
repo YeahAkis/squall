@@ -6,7 +6,6 @@ use eframe::egui::{
     Modal, Rect, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui,
 };
 
-use crate::interchange::{Manifest, Pack};
 use crate::jobs::Job;
 use crate::profile;
 
@@ -87,7 +86,6 @@ impl App {
         self.dialog_seen = Some(mem::discriminant(&dialog));
         let t = self.theme;
         let mut keep = true;
-        let mut next: Option<Dialog> = None;
         let mut dialog = dialog;
         let modal = Modal::new(Id::new("dialog"))
             .backdrop_color(Color32::TRANSPARENT)
@@ -262,9 +260,6 @@ impl App {
         if keep {
             self.dialog = Some(dialog);
         }
-        if let Some(open) = next.take() {
-            self.dialog = Some(open);
-        }
     }
 
     fn preview_dialog(&mut self, ui: &mut Ui, preview: &mut Preview, fresh: bool) -> (bool, bool) {
@@ -275,7 +270,10 @@ impl App {
             .as_ref()
             .map(|view| view.game.slug.clone())
             .unwrap_or_default();
-        let manifest = &preview.pack.manifest;
+        let Some(pack) = &preview.pack else {
+            return (true, false);
+        };
+        let manifest = &pack.manifest;
         let gone: Vec<String> = match &catalog {
             Some(catalog) => manifest
                 .mods
@@ -348,23 +346,14 @@ impl App {
         if (ok || (submitted && enabled)) && enabled {
             let game = self.view.as_ref().map(|view| view.game.clone());
             if let Some(game) = game {
-                let pack = mem::replace(
-                    &mut preview.pack,
-                    Pack {
-                        manifest: Manifest {
-                            name: String::new(),
-                            community: None,
-                            mods: Vec::new(),
-                        },
-                        files: tempfile::TempDir::new().expect("a temporary folder"),
-                    },
-                );
-                if let Some(profile) = self.create_profile(preview.name.trim()) {
-                    self.submit(Job::Import {
-                        profile,
-                        game,
-                        pack,
-                    });
+                if let Some(pack) = preview.pack.take() {
+                    if let Some(profile) = self.create_profile(preview.name.trim()) {
+                        self.submit(Job::Import {
+                            profile,
+                            game,
+                            pack,
+                        });
+                    }
                 }
                 return (true, false);
             }
